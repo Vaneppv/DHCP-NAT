@@ -1,308 +1,510 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dashboard en vivo — DHCP + NAT | Redes I</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cisco Packet Tracer · Panel Proyector &amp; Dashboard en Vivo (DHCP + NAT)</title>
   <style>
     :root {
-      color-scheme: dark;
-      --bg: #070d17;
-      --panel: #0e1726;
-      --panel-2: #131f33;
-      --border: #223454;
-      --text: #e6eefc;
-      --muted: #93a7c8;
-      --dhcp: #38e29d;
-      --snat: #ffb347;
-      --dnat: #4dc4ff;
-      --danger: #ff6b7a;
+      --cpt-canvas: #f3f5f8;
+      --cpt-panel: #e2e8f0;
+      --cpt-window-bg: #ffffff;
+      --cpt-titlebar: #1e3a5f;
+      --cpt-titlebar-active: #0f2942;
+      --cpt-border: #cbd5e1;
+      --cpt-border-strong: #94a3b8;
+      --cpt-text: #0f172a;
+      --cpt-muted: #475569;
+      --cpt-blue: #0284c7;
+      --cpt-green: #16a34a;
+      --cpt-amber: #d97706;
+      --cpt-red: #dc2626;
+      --font-sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Consolas', 'JetBrains Mono', 'Courier New', monospace;
     }
-    * { box-sizing: border-box; }
-    body {
+
+    * {
+      box-sizing: border-box;
       margin: 0;
-      min-height: 100vh;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at 15% 10%, #11223d 0%, var(--bg) 65%);
-      color: var(--text);
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--cpt-canvas);
+      color: var(--cpt-text);
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
     }
-    header {
-      padding: .95rem 1.6rem;
-      border-bottom: 1px solid var(--border);
+
+    /* ========================================================================
+       Cabecera Vista Proyector / Host estilo Packet Tracer (ExposiciónGamificada)
+       ======================================================================== */
+    .host-header {
+      padding: 10px 20px;
+      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+      border-bottom: 1px solid var(--cpt-border-strong);
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 1rem;
-      background: rgba(10, 17, 30, 0.88);
-      backdrop-filter: blur(8px);
-    }
-    .brand h1 { margin: 0; font-size: 1.3rem; }
-    .brand p { margin: .2rem 0 0; color: var(--muted); font-size: .86rem; }
-    .header-right {
-      display: flex;
-      align-items: center;
-      gap: .65rem;
+      gap: 14px;
       flex-wrap: wrap;
     }
-    .badge {
-      padding: .3rem .75rem;
-      border-radius: 999px;
-      font-size: .8rem;
-      font-weight: 600;
-      background: rgba(56,226,157,.14);
-      color: var(--dhcp);
-      border: 1px solid rgba(56,226,157,.35);
+
+    .host-kicker {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: var(--cpt-blue);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
     }
-    .badge.warn {
-      background: rgba(255,179,71,.14);
-      color: var(--snat);
-      border-color: rgba(255,179,71,.35);
+
+    .host-header h1 {
+      font-size: 1.08rem;
+      color: #1e3a5f;
     }
-    a.link-btn, button {
-      appearance: none;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      color: var(--text);
-      padding: .55rem .95rem;
-      border-radius: 10px;
-      font-size: .9rem;
-      font-weight: 600;
-      text-decoration: none;
+
+    .host-url-box {
+      background: #ffffff;
+      border: 1px solid var(--cpt-border-strong);
+      border-left: 4px solid var(--cpt-blue);
+      padding: 6px 14px;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+
+    .host-url-box strong {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      color: #0369a1;
+      user-select: text;
+    }
+
+    .host-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .host-timer {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 800;
+      background: #1e3a5f;
+      color: #ffffff;
+      padding: 4px 11px;
+      border-radius: 4px;
+    }
+
+    .host-timer.warn {
+      background: var(--cpt-amber);
+    }
+
+    .btn-cpt-tool,
+    .btn-cpt-primary {
       cursor: pointer;
+      font-family: var(--font-sans);
+      font-size: 0.77rem;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 4px;
+      border: 1px solid var(--cpt-border-strong);
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+      color: var(--cpt-text);
+      box-shadow: 0 1px 1px rgba(15, 23, 42, 0.06);
+      text-decoration: none;
       display: inline-flex;
       align-items: center;
-      gap: .4rem;
-      transition: transform .12s ease, border-color .15s ease, background .15s ease;
+      gap: 5px;
     }
-    a.link-btn:hover, button:hover:not(:disabled) {
-      transform: translateY(-1px);
-      border-color: #42649b;
+
+    .btn-cpt-tool:hover:not(:disabled) {
+      background: #e2e8f0;
+      border-color: #64748b;
     }
+
+    .btn-cpt-primary {
+      background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+      color: #ffffff;
+      border-color: #0369a1;
+    }
+
+    .btn-cpt-primary:hover:not(:disabled) {
+      background: #075985;
+    }
+
     button:disabled {
-      opacity: .5;
+      opacity: 0.5;
       cursor: not-allowed;
     }
-    button.btn-dhcp { border-color: rgba(56,226,157,.55); }
-    button.btn-snat { border-color: rgba(255,179,71,.55); }
-    button.btn-dnat { border-color: rgba(77,196,255,.55); }
-    main {
+
+    /* ========================================================================
+       Barra de Acciones en Vivo (Estilo host-config-bar)
+       ======================================================================== */
+    .host-config-bar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--cpt-border-strong);
+      padding: 9px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .action-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .group-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--cpt-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-right: 2px;
+    }
+
+    /* ========================================================================
+       Cuerpo Principal: Tarjetas de Estado + Ventana de Consola CPT
+       ======================================================================== */
+    .host-body {
       flex: 1;
       display: grid;
-      grid-template-columns: 1.15fr 1fr;
-      gap: 1.15rem;
-      padding: 1.15rem 1.6rem;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 16px;
+      padding: 16px 20px;
     }
-    @media (max-width: 1100px) {
-      main { grid-template-columns: 1fr; }
+
+    @media (max-width: 1080px) {
+      .host-body {
+        grid-template-columns: 1fr;
+      }
     }
-    .col {
+
+    .left-col,
+    .right-col {
       display: flex;
       flex-direction: column;
-      gap: 1.1rem;
+      gap: 14px;
     }
-    .card {
-      background: rgba(14, 23, 38, 0.9);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 1rem 1.15rem;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, .38);
+
+    .cpt-panel-box {
+      background: #ffffff;
+      border: 1px solid var(--cpt-border-strong);
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
     }
-    .card h2 {
-      margin: 0 0 .75rem;
-      font-size: 1.05rem;
+
+    .cpt-titlebar {
+      background: linear-gradient(180deg, #2b4c7e 0%, #1e3a5f 100%);
+      color: #ffffff;
+      padding: 7px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
       display: flex;
       align-items: center;
       justify-content: space-between;
     }
+
+    .cpt-window-subheader {
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--cpt-border);
+      padding: 5px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.73rem;
+      color: var(--cpt-muted);
+    }
+
+    .panel-body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Tarjetas de Contenedores estilo host-rank-card */
     .nodes-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-      gap: .65rem;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 9px;
     }
-    .node-tile {
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      border-radius: 12px;
-      padding: .7rem .85rem;
+
+    .host-rank-card {
+      background: #f8fafc;
+      border: 1px solid var(--cpt-border-strong);
+      border-left: 4px solid var(--cpt-green);
+      border-radius: 5px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
-    .node-tile.up { border-left: 4px solid var(--dhcp); }
-    .node-tile.down { border-left: 4px solid var(--danger); }
-    .node-top {
+
+    .host-rank-card.down {
+      border-left-color: var(--cpt-red);
+      background: #fef2f2;
+    }
+
+    .host-rank-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      font-size: 0.86rem;
       font-weight: 700;
-      font-size: .95rem;
+      color: #0f2942;
     }
-    .dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--dhcp);
-      display: inline-block;
+
+    .status-pill {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
     }
-    .dot.off { background: var(--danger); }
+
+    .status-pill.off {
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: #fca5a5;
+    }
+
     .node-role {
-      font-size: .76rem;
-      color: var(--muted);
-      margin-top: .15rem;
+      font-size: 0.73rem;
+      color: var(--cpt-muted);
     }
+
     .node-ip {
-      margin-top: .45rem;
-      font-family: ui-monospace, "SF Mono", Consolas, monospace;
-      font-size: .83rem;
-      color: #bfe0ff;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #0369a1;
       white-space: pre-line;
+      margin-top: 2px;
     }
+
+    /* Métricas DHCP y NAT con barra de progreso CPT */
     .metrics-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: .65rem;
+      gap: 9px;
     }
-    .metric {
-      border: 1px solid var(--border);
-      background: rgba(0,0,0,.28);
-      border-radius: 12px;
-      padding: .7rem .85rem;
+
+    @media (max-width: 680px) {
+      .metrics-grid {
+        grid-template-columns: 1fr;
+      }
     }
-    .metric .label {
-      font-size: .78rem;
-      color: var(--muted);
-    }
-    .metric .value {
-      font-family: ui-monospace, "SF Mono", Consolas, monospace;
-      font-size: 1.15rem;
-      font-weight: 700;
-      margin-top: .25rem;
-    }
-    .metric .sub {
-      font-size: .76rem;
-      color: var(--muted);
-      margin-top: .2rem;
-    }
-    .actions-bar {
+
+    .metric-card {
+      background: #f8fafc;
+      border: 1px solid var(--cpt-border-strong);
+      border-radius: 5px;
+      padding: 10px 12px;
       display: flex;
-      flex-wrap: wrap;
-      gap: .5rem;
+      flex-direction: column;
+      gap: 4px;
     }
-    .log-box {
-      background: #050a12;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: .85rem 1rem;
-      font-family: ui-monospace, "SF Mono", Consolas, monospace;
-      font-size: .82rem;
-      line-height: 1.45;
-      color: #d7e5ff;
-      height: 390px;
-      overflow: auto;
-      white-space: pre;
+
+    .metric-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--cpt-muted);
+      text-transform: uppercase;
     }
-    .mini-logs {
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #0f2942;
+    }
+
+    .metric-sub {
+      font-size: 0.74rem;
+      color: var(--cpt-muted);
+      font-family: var(--font-mono);
+    }
+
+    .mini-logs-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: .65rem;
+      gap: 9px;
     }
-    @media (max-width: 720px) {
-      .mini-logs { grid-template-columns: 1fr; }
+
+    @media (max-width: 680px) {
+      .mini-logs-grid {
+        grid-template-columns: 1fr;
+      }
     }
-    .mini-pre {
-      background: rgba(0,0,0,.35);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: .55rem .7rem;
-      font-family: ui-monospace, "SF Mono", Consolas, monospace;
-      font-size: .77rem;
-      color: #b7cde8;
-      margin: .35rem 0 0;
-      min-height: 82px;
+
+    .debrief-cli-box {
+      background: #0c1017;
+      color: #e2e8f0;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      line-height: 1.4;
+      padding: 8px 10px;
+      border-radius: 4px;
+      min-height: 88px;
       max-height: 130px;
       overflow: auto;
       white-space: pre-wrap;
+      user-select: text;
+    }
+
+    /* Ventana de Consola IOS / Salida de demo_redes.py en vivo */
+    .cpt-cli-output {
+      background: #0c1017;
+      color: #e2e8f0;
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      line-height: 1.42;
+      padding: 12px 14px;
+      height: 495px;
+      overflow: auto;
+      white-space: pre;
+      user-select: text;
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <h1>Dashboard en vivo — Laboratorio DHCP + NAT</h1>
-      <p>Estado real de los contenedores Docker, concesiones DHCP y contadores iptables (actualización cada 2 s)</p>
+  <!-- Cabecera Vista Proyector estilo ExposiciónGamificada -->
+  <header class="host-header">
+    <div>
+      <span class="host-kicker">VISTA PROYECTOR · LABORATORIO DOCKER EN VIVO</span>
+      <h1>Cisco Packet Tracer · Panel de Control DHCP &amp; NAT</h1>
     </div>
-    <div class="header-right">
-      <span id="live-badge" class="badge">● Conectado a Docker</span>
-      <a class="link-btn" href="/demo" target="_blank">Abrir topología SVG animada ↗</a>
-      <button onclick="refreshState()">Actualizar ahora</button>
+
+    <div class="host-url-box">
+      <span>Subredes Activas:</span>
+      <strong>LAN 192.168.10.0/24 ⇄ WAN 10.99.0.0/24</strong>
+    </div>
+
+    <div class="host-controls">
+      <span id="live-badge" class="host-timer">5/5 Contenedores UP</span>
+      <a class="btn-cpt-primary" href="/demo" target="_blank">
+        🖧 Abrir Simulation Mode (SVG Animado) ↗
+      </a>
+      <button class="btn-cpt-tool" onclick="refreshState()">
+        ↻ Refrescar Estado
+      </button>
     </div>
   </header>
 
-  <main>
-    <div class="col">
-      <section class="card">
-        <h2>
-          <span>Contenedores e interfaces en tiempo real</span>
-          <small id="updated-at" style="color:var(--muted);font-weight:400;font-size:.8rem;"></small>
-        </h2>
-        <div id="nodes-grid" class="nodes-grid"></div>
+  <!-- Barra de Acciones Interactivas (Ejecuta demo_redes.py y transmite por SSE) -->
+  <section id="actions-bar" class="host-config-bar">
+    <div class="action-group">
+      <span class="group-label">1. Protocolo DHCP:</span>
+      <button class="btn-cpt-tool" onclick="runAction('dhcp')">Ver IP, Gateway y Lease</button>
+      <button class="btn-cpt-primary" onclick="runAction('dora')">✉ Capturar Intercambio DORA (Tabla)</button>
+    </div>
+
+    <div class="action-group">
+      <span class="group-label">2. Protocolo NAT:</span>
+      <button class="btn-cpt-tool" onclick="runAction('nat')">Reglas iptables</button>
+      <button class="btn-cpt-primary" onclick="runAction('traffic')">⇄ Tráfico SNAT / MASQUERADE</button>
+      <button class="btn-cpt-primary" onclick="runAction('dnat')">⇥ Port Forwarding DNAT :8080</button>
+      <button class="btn-cpt-tool" onclick="runAction('conntrack')">Conntrack</button>
+    </div>
+
+    <div class="action-group">
+      <span class="group-label">3. Red:</span>
+      <button class="btn-cpt-tool" onclick="runAction('ping')">Ping LAN / WAN / 8.8.8.8</button>
+      <button class="btn-cpt-tool" onclick="runAction('up')">Levantar Lab</button>
+    </div>
+  </section>
+
+  <!-- Cuerpo Principal -->
+  <main class="host-body">
+    <div class="left-col">
+      <!-- Panel 1: Estado de los 5 Contenedores Docker -->
+      <section class="cpt-panel-box">
+        <div class="cpt-titlebar">
+          <span>🖧 Dispositivos del Espacio Lógico (Docker Containers)</span>
+          <span id="updated-at" style="font-weight:400;font-size:0.74rem;color:#cbd5e1;"></span>
+        </div>
+        <div class="cpt-window-subheader">
+          <span>Topología real consultada cada 2 segundos mediante <code>docker inspect</code> e <code>ip addr</code></span>
+          <span>5 nodos</span>
+        </div>
+        <div class="panel-body">
+          <div id="nodes-grid" class="nodes-grid"></div>
+        </div>
       </section>
 
-      <section class="card">
-        <h2>Estado de DHCP (dnsmasq + udhcpc) y NAT (iptables)</h2>
-        <div class="metrics-grid">
-          <div class="metric">
-            <div class="label">IP obtenida por pc_oficina (DHCP)</div>
-            <div id="m-pc-ip" class="value" style="color:var(--dhcp);">-</div>
-            <div id="m-pc-gw" class="sub">Gateway: -</div>
-          </div>
-          <div class="metric">
-            <div class="label">Concesión activa (/tmp/dnsmasq.leases)</div>
-            <div id="m-lease-ip" class="value">-</div>
-            <div id="m-lease-mac" class="sub">MAC: -</div>
-          </div>
-          <div class="metric">
-            <div class="label">SNAT / MASQUERADE (POSTROUTING)</div>
-            <div id="m-snat" class="value" style="color:var(--snat);">0 conexiones</div>
-            <div id="m-snat-bytes" class="sub">192.168.10.0/24 → 10.99.0.254</div>
-          </div>
-          <div class="metric">
-            <div class="label">DNAT / Port Forwarding (PREROUTING :8080)</div>
-            <div id="m-dnat" class="value" style="color:var(--dnat);">0 conexiones</div>
-            <div id="m-dnat-bytes" class="sub">10.99.0.254:8080 → 192.168.10.50:8000</div>
-          </div>
+      <!-- Panel 2: Telemetría DHCP (dnsmasq) y NAT (iptables) -->
+      <section class="cpt-panel-box">
+        <div class="cpt-titlebar">
+          <span>📊 Telemetría en Tiempo Real · Concesión DHCP y Contadores NAT</span>
+          <span>RFC 2131 / RFC 3022</span>
         </div>
-
-        <div class="mini-logs" style="margin-top:.8rem;">
-          <div>
-            <strong style="font-size:.82rem;color:var(--dhcp);">Últimos eventos DORA (dhcp_server)</strong>
-            <pre id="log-dhcp" class="mini-pre">(cargando...)</pre>
+        <div class="panel-body">
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <span class="metric-label">Cliente DHCP (pc_oficina)</span>
+              <span id="m-pc-ip" class="metric-value" style="color:var(--cpt-green);">-</span>
+              <span id="m-pc-gw" class="metric-sub">Default GW: -</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Lease Activa (/tmp/dnsmasq.leases)</span>
+              <span id="m-lease-ip" class="metric-value" style="color:var(--cpt-blue);">-</span>
+              <span id="m-lease-mac" class="metric-sub">MAC: -</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">SNAT / MASQUERADE (POSTROUTING)</span>
+              <span id="m-snat" class="metric-value" style="color:var(--cpt-amber);">0 conexiones</span>
+              <span id="m-snat-bytes" class="metric-sub">192.168.10.0/24 → 10.99.0.254</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">DNAT / Port Forwarding (PREROUTING :8080)</span>
+              <span id="m-dnat" class="metric-value" style="color:#0369a1;">0 conexiones</span>
+              <span id="m-dnat-bytes" class="metric-sub">10.99.0.254:8080 → 192.168.10.50:8000</span>
+            </div>
           </div>
-          <div>
-            <strong style="font-size:.82rem;color:var(--snat);">Visitas HTTP (externo e interno)</strong>
-            <pre id="log-http" class="mini-pre">(cargando...)</pre>
+
+          <div class="mini-logs-grid">
+            <div>
+              <div class="metric-label" style="margin-bottom:4px;">Log DORA en dhcp_server (dnsmasq)</div>
+              <pre id="log-dhcp" class="debrief-cli-box">(cargando...)</pre>
+            </div>
+            <div>
+              <div class="metric-label" style="margin-bottom:4px;">Accesos HTTP (servidor_externo &amp; pc_oficina)</div>
+              <pre id="log-http" class="debrief-cli-box">(cargando...)</pre>
+            </div>
           </div>
         </div>
       </section>
     </div>
 
-    <div class="col">
-      <section class="card">
-        <h2>
-          <span>Ejecutar demostraciones en vivo</span>
-          <small id="run-status" style="color:var(--muted);font-weight:400;font-size:.82rem;">Listo</small>
-        </h2>
-        <div id="actions-bar" class="actions-bar" style="margin-bottom:.8rem;">
-          <button class="btn-dhcp" onclick="runAction('dhcp')">DHCP: ver IP y lease</button>
-          <button class="btn-dhcp" onclick="runAction('dora')">DHCP: capturar DORA</button>
-          <button class="btn-snat" onclick="runAction('nat')">NAT: ver reglas</button>
-          <button class="btn-snat" onclick="runAction('traffic')">SNAT: tráfico y captura</button>
-          <button class="btn-dnat" onclick="runAction('dnat')">DNAT: port forwarding :8080</button>
-          <button onclick="runAction('conntrack')">Conntrack</button>
-          <button onclick="runAction('ping')">Ping LAN / WAN / 8.8.8.8</button>
-          <button onclick="runAction('up')">Levantar lab (up)</button>
+    <!-- Columna Derecha: Ventana de Consola estilo Packet Tracer -->
+    <div class="right-col">
+      <section class="cpt-panel-box">
+        <div class="cpt-titlebar">
+          <span>&gt;_ Consola de Ejecución en Vivo · demo_redes.py --presentacion</span>
+          <span id="run-status" style="font-size:0.74rem;background:rgba(255,255,255,0.16);padding:2px 8px;border-radius:3px;">
+            Listo
+          </span>
         </div>
-        <div id="console" class="log-box">Seleccioná una acción arriba para ejecutarla contra el laboratorio real y ver la salida aquí en vivo...</div>
+        <div class="cpt-window-subheader">
+          <span>Hacé clic en cualquier botón de la barra superior para capturar paquetes reales con <code>tcpdump</code> / <code>tshark</code></span>
+          <span>Stream SSE</span>
+        </div>
+        <div id="console" class="cpt-cli-output">Seleccioná una demostración en la barra superior (por ejemplo "Capturar Intercambio DORA" o "Tráfico SNAT / MASQUERADE") para ejecutarla contra los contenedores y ver la tabla decodificada aquí en vivo...</div>
       </section>
     </div>
   </main>
@@ -315,11 +517,11 @@
       grid.innerHTML = "";
       for (const c of containers) {
         const div = document.createElement("div");
-        div.className = "node-tile " + (c.running ? "up" : "down");
+        div.className = "host-rank-card " + (c.running ? "" : "down");
         div.innerHTML = `
-          <div class="node-top">
+          <div class="host-rank-top">
             <span>${c.name}</span>
-            <span class="dot ${c.running ? "" : "off"}" title="${c.running ? "Activo" : "Detenido"}"></span>
+            <span class="status-pill ${c.running ? "" : "off"}">${c.running ? "UP" : "DOWN"}</span>
           </div>
           <div class="node-role">${c.role}</div>
           <div class="node-ip">${c.ips || "(sin IP)"}</div>
@@ -334,34 +536,34 @@
         const data = await res.json();
         const badge = document.getElementById("live-badge");
         if (data.all_running) {
-          badge.className = "badge";
-          badge.textContent = "● 5/5 contenedores activos";
+          badge.className = "host-timer";
+          badge.textContent = "5/5 Contenedores UP";
         } else {
-          badge.className = "badge warn";
-          badge.textContent = `● ${data.running_count}/5 contenedores activos`;
+          badge.className = "host-timer warn";
+          badge.textContent = `${data.running_count}/5 Contenedores UP`;
         }
         if (data.read_only) {
           document.getElementById("actions-bar").style.display = "none";
         }
         renderNodes(data.containers);
         document.getElementById("m-pc-ip").textContent = data.pc_ip || "(sin concesión)";
-        document.getElementById("m-pc-gw").textContent = "Gateway: " + (data.pc_gateway || "-");
+        document.getElementById("m-pc-gw").textContent = "Default GW: " + (data.pc_gateway || "-");
         document.getElementById("m-lease-ip").textContent = data.lease.ip || "(ninguna)";
         document.getElementById("m-lease-mac").textContent =
-          data.lease.mac ? `MAC ${data.lease.mac} · host ${data.lease.host}` : "MAC: -";
+          data.lease.mac ? `MAC ${data.lease.mac} (${data.lease.host})` : "MAC: -";
         document.getElementById("m-snat").textContent = `${data.nat.masquerade_pkts} conexiones`;
         document.getElementById("m-snat-bytes").textContent =
-          `${data.nat.masquerade_bytes} bytes traducidos · 192.168.10.0/24 → 10.99.0.254`;
+          `${data.nat.masquerade_bytes} B · 192.168.10.0/24 → 10.99.0.254`;
         document.getElementById("m-dnat").textContent = `${data.nat.dnat_pkts} conexiones`;
         document.getElementById("m-dnat-bytes").textContent =
-          `${data.nat.dnat_bytes} bytes redirigidos · :8080 → 192.168.10.50:8000`;
+          `${data.nat.dnat_bytes} B · :8080 → 192.168.10.50:8000`;
         document.getElementById("log-dhcp").textContent = data.dhcp_events || "(sin eventos)";
         document.getElementById("log-http").textContent = data.http_events || "(sin visitas aún)";
         document.getElementById("updated-at").textContent = "Actualizado " + data.timestamp;
-      } catch (err) {
+      } catch (_err) {
         const badge = document.getElementById("live-badge");
-        badge.className = "badge warn";
-        badge.textContent = "● Reconectando...";
+        badge.className = "host-timer warn";
+        badge.textContent = "Reconectando...";
       }
     }
 
@@ -393,7 +595,7 @@
             box.scrollTop = box.scrollHeight;
           }
           if (payload.done) {
-            status.textContent = `Acción '${action}' completada`;
+            status.textContent = `Completado (${action})`;
             setButtonsDisabled(false);
             es.close();
             runningSource = null;

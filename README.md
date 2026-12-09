@@ -467,7 +467,11 @@ python3 demo_redes.py all --sin-pausa
 2. **Página SVG animada** (`python3 demo_redes.py visual` o abrir
    `web/demo/index.html`): topología interactiva sin backend. Con las teclas
    `1` (DORA), `2` (SNAT), `3` (DNAT), `Espacio` (pausa), `N` (paso a paso) y
-   `R` (reiniciar) anima los paquetes recorriendo las dos subredes.
+   `R` (reiniciar) anima los paquetes recorriendo las dos subredes. Usa la
+   misma estética **Cisco Packet Tracer clara** que el proyecto
+   `ExposiciónGamificada`: grilla `#f3f5f8`, sectores con cabecera azul,
+   chasis 2960/Router Cisco, LEDs verdes y sobres PDU animados, con panel
+   flotante de "Event List / PDU Information" y consola de equipo.
 3. **Dashboard web en vivo** (`python3 dashboard.py` o
    `python3 demo_redes.py dashboard`): levanta `http://127.0.0.1:9000` con el
    estado real de los 5 contenedores, la IP/gateway de `pc_oficina`, el lease

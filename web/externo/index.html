@@ -3,42 +3,152 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Servidor publico - 10.99.0.2</title>
+  <title>Servidor público · 10.99.0.2 — DHCP + NAT</title>
   <style>
-    :root { color-scheme: dark; }
+    :root {
+      --cpt-canvas: #f3f5f8;
+      --cpt-panel: #e2e8f0;
+      --cpt-window-bg: #ffffff;
+      --cpt-titlebar: #1e3a5f;
+      --cpt-titlebar-active: #0f2942;
+      --cpt-border: #cbd5e1;
+      --cpt-border-strong: #94a3b8;
+      --cpt-text: #0f172a;
+      --cpt-muted: #475569;
+      --cpt-blue: #0284c7;
+      --cpt-green: #16a34a;
+      --cpt-amber: #d97706;
+      --cpt-red: #dc2626;
+      --font-sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Consolas', 'JetBrains Mono', 'Courier New', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      margin: 0; min-height: 100vh; display: grid; place-items: center;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at 70% 20%, #4a2b06, #140a03 70%);
-      color: #fff0dd;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-sans);
+      background: var(--cpt-canvas);
+      color: var(--cpt-text);
+      padding: 18px;
     }
-    .card {
-      max-width: 640px; padding: 3rem; border-radius: 24px;
-      background: rgba(0, 0, 0, .35); border: 1px solid #ffb34755;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, .5); text-align: center;
+    .cpt-window {
+      width: min(620px, 100%);
+      background: var(--cpt-window-bg);
+      border: 1px solid #334155;
+      border-radius: 6px;
+      box-shadow: 0 16px 38px rgba(15, 23, 42, 0.22);
+      overflow: hidden;
     }
-    .tag {
-      display: inline-block; padding: .3rem .9rem; border-radius: 999px;
-      background: #ffb34722; color: #ffc875; font-size: .8rem;
-      letter-spacing: .18em; text-transform: uppercase;
+    .cpt-titlebar {
+      background: linear-gradient(180deg, #2b4c7e 0%, #1e3a5f 100%);
+      color: #ffffff;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
-    h1 { font-size: 2.4rem; margin: 1rem 0 .4rem; }
-    p { color: #d9b98f; line-height: 1.6; margin: .4rem 0; }
-    code {
-      font-family: ui-monospace, "SF Mono", Consolas, monospace;
-      background: #ffb3471a; color: #ffd79b; padding: .15rem .5rem;
-      border-radius: 8px;
+    .status-pill {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 3px;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
     }
+    .cpt-window-subheader {
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--cpt-border);
+      padding: 6px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      color: var(--cpt-muted);
+    }
+    .window-body { padding: 20px 22px; }
+    .hostname {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: #1e3a5f;
+      margin-bottom: 4px;
+    }
+    .lede { font-size: 0.88rem; color: var(--cpt-muted); line-height: 1.5; margin-bottom: 16px; }
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      margin-bottom: 12px;
+    }
+    .ref-table th, .ref-table td {
+      border: 1px solid var(--cpt-border);
+      padding: 6px 9px;
+      text-align: left;
+    }
+    .ref-table th { background: #e2e8f0; color: #1e3a5f; font-weight: 700; }
+    .ref-table code { font-family: var(--font-mono); color: #0369a1; font-weight: 700; }
+    .ref-code {
+      background: #0c1017;
+      color: #e2e8f0;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      line-height: 1.45;
+      padding: 11px 13px;
+      border-radius: 4px;
+      white-space: pre;
+      overflow-x: auto;
+    }
+    .footnote { margin-top: 10px; font-size: 0.75rem; color: var(--cpt-muted); }
   </style>
 </head>
 <body>
-  <div class="card">
-    <span class="tag">Red externa / Internet</span>
-    <h1>Servidor publico</h1>
-    <p>Direccion IP: <code>10.99.0.2</code></p>
-    <p>Red externa <code>10.99.0.0/24</code> &middot; puerto 8000</p>
-    <p>Simula un sitio de Internet. Los clientes de la red de oficina llegan
-       hasta aca gracias al <strong>MASQUERADE</strong> del router.</p>
-  </div>
+  <section class="cpt-window">
+    <div class="cpt-titlebar">
+      <span>Server-PT · servidor_externo · Servidor Web Público</span>
+      <span class="status-pill">HTTP :8000 · UP</span>
+    </div>
+    <div class="cpt-window-subheader">
+      <span>Simula un sitio en Internet alcanzado desde la LAN mediante SNAT/PAT</span>
+      <span>Red: 10.99.0.0/24</span>
+    </div>
+
+    <div class="window-body">
+      <div class="hostname">Servidor público (Internet simulado)</div>
+      <p class="lede">
+        Este host representa un servidor en Internet. Los clientes de
+        <strong>red_oficina</strong> llegan hasta acá gracias al
+        <strong>MASQUERADE</strong> del router <code>10.99.0.254</code>.
+      </p>
+
+      <table class="ref-table">
+        <thead>
+          <tr><th>Campo</th><th>Valor</th></tr>
+        </thead>
+        <tbody>
+          <tr><th>Direccion IP</th><td><code>10.99.0.2/24</code> (fija)</td></tr>
+          <tr><th>Default Gateway</th><td><code>10.99.0.1</code> (bridge Docker)</td></tr>
+          <tr><th>Puerto web</th><td><code>8000</code> (página servida desde <code>/srv</code>)</td></tr>
+          <tr><th>Origen que observa</th><td><code>10.99.0.254</code> — la IP pública del router</td></tr>
+        </tbody>
+      </table>
+
+      <pre class="ref-code"># router_nat (POSTROUTING)
+iptables -t nat -A POSTROUTING -s 192.168.10.0/24 -o eth_ext -j MASQUERADE
+
+# Log real en este servidor tras un curl desde pc_oficina:
+10.99.0.254 - - [..] "GET / HTTP/1.1" 200 -
+
+# Nunca aparece 192.168.10.50: su IP privada queda oculta por NAT.</pre>
+
+      <p class="footnote">
+        El tráfico de vuelta es entregado por el router usando la tabla
+        <code>conntrack</code>, que recuerda qué conexión interna corresponde
+        a cada puerto efímero.
+      </p>
+    </div>
+  </section>
 </body>
 </html>
