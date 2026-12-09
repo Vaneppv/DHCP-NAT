@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DHCP y NAT — Topología interactiva | Redes I</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070d17;
+      --panel: #0e1726;
+      --panel-2: #131f33;
+      --border: #223454;
+      --text: #e6eefc;
+      --muted: #93a7c8;
+      --dhcp: #38e29d;
+      --snat: #ffb347;
+      --dnat: #4dc4ff;
+      --danger: #ff6b7a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 20% 10%, #11223d 0%, var(--bg) 65%);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 1rem 1.75rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      background: rgba(10, 17, 30, 0.85);
+      backdrop-filter: blur(8px);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: .01em;
+    }
+    .brand p {
+      margin: .2rem 0 0;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .55rem;
+      align-items: center;
+    }
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: .6rem 1rem;
+      border-radius: 10px;
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      transition: transform .12s ease, border-color .15s ease, background .15s ease;
+    }
+    button:hover {
+      transform: translateY(-1px);
+      border-color: #3d5a8a;
+    }
+    button.active-dhcp { border-color: var(--dhcp); box-shadow: 0 0 0 2px rgba(56,226,157,.25); }
+    button.active-snat { border-color: var(--snat); box-shadow: 0 0 0 2px rgba(255,179,71,.25); }
+    button.active-dnat { border-color: var(--dnat); box-shadow: 0 0 0 2px rgba(77,196,255,.25); }
+    .kbd {
+      font-family: ui-monospace, "SF Mono", Consolas, monospace;
+      font-size: .78rem;
+      padding: .1rem .4rem;
+      border-radius: 6px;
+      background: rgba(255,255,255,.08);
+      color: var(--muted);
+    }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(580px, 1.85fr) minmax(340px, 1fr);
+      gap: 1.25rem;
+      padding: 1.25rem 1.75rem;
+    }
+    @media (max-width: 1060px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .stage-card, .side-card {
+      background: rgba(14, 23, 38, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.1rem;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, .4);
+    }
+    .stage-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      max-height: 560px;
+      display: block;
+    }
+    .node-box {
+      fill: #101b2e;
+      stroke: #2c456e;
+      stroke-width: 2;
+      transition: stroke .2s ease, filter .2s ease;
+    }
+    .node-box.highlight-dhcp {
+      stroke: var(--dhcp);
+      filter: drop-shadow(0 0 12px rgba(56,226,157,.45));
+    }
+    .node-box.highlight-snat {
+      stroke: var(--snat);
+      filter: drop-shadow(0 0 12px rgba(255,179,71,.45));
+    }
+    .node-box.highlight-dnat {
+      stroke: var(--dnat);
+      filter: drop-shadow(0 0 12px rgba(77,196,255,.45));
+    }
+    .link-line {
+      stroke: #2a3e63;
+      stroke-width: 3;
+      stroke-linecap: round;
+    }
+    .link-line.active-dhcp { stroke: var(--dhcp); stroke-width: 4; }
+    .link-line.active-snat { stroke: var(--snat); stroke-width: 4; }
+    .link-line.active-dnat { stroke: var(--dnat); stroke-width: 4; }
+    .packet-group {
+      opacity: 0;
+      transition: opacity .2s ease;
+      pointer-events: none;
+    }
+    .packet-group.visible { opacity: 1; }
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: .8rem;
+      padding-top: .75rem;
+      border-top: 1px solid var(--border);
+      font-size: .9rem;
+      color: var(--muted);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .25rem .7rem;
+      border-radius: 999px;
+      font-size: .82rem;
+      font-weight: 600;
+    }
+    .pill.dhcp { background: rgba(56,226,157,.14); color: var(--dhcp); }
+    .pill.snat { background: rgba(255,179,71,.14); color: var(--snat); }
+    .pill.dnat { background: rgba(77,196,255,.14); color: var(--dnat); }
+    .side-card {
+      display: flex;
+      flex-direction: column;
+      gap: .95rem;
+    }
+    .mode-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin: 0;
+    }
+    .step-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: .6rem;
+    }
+    .step-item {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: .75rem .9rem;
+      transition: border-color .2s ease, transform .15s ease;
+    }
+    .step-item.current {
+      border-color: var(--dhcp);
+      transform: translateX(3px);
+      background: #162640;
+    }
+    .step-item.current.snat { border-color: var(--snat); }
+    .step-item.current.dnat { border-color: var(--dnat); }
+    .step-head {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: .96rem;
+      margin-bottom: .3rem;
+    }
+    .step-pkt {
+      font-family: ui-monospace, "SF Mono", Consolas, monospace;
+      font-size: .83rem;
+      color: #b7d2ff;
+      background: rgba(0, 0, 0, .3);
+      padding: .3rem .55rem;
+      border-radius: 7px;
+      margin: .3rem 0;
+    }
+    .step-desc {
+      margin: 0;
+      color: var(--muted);
+      font-size: .88rem;
+      line-height: 1.45;
+    }
+    .state-card {
+      margin-top: auto;
+      border-top: 1px solid var(--border);
+      padding-top: .85rem;
+      font-size: .88rem;
+    }
+    .state-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .5rem;
+      margin-top: .45rem;
+    }
+    .kv {
+      background: rgba(0,0,0,.28);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: .45rem .65rem;
+    }
+    .kv span {
+      display: block;
+      font-size: .74rem;
+      color: var(--muted);
+    }
+    .kv code {
+      font-family: ui-monospace, "SF Mono", Consolas, monospace;
+      font-size: .88rem;
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Laboratorio DHCP + NAT — Topología interactiva</h1>
+      <p>Proyecto de Redes I · Simulación paso a paso de los paquetes en las dos subredes</p>
+    </div>
+    <div class="controls">
+      <button id="btn-dhcp" onclick="startScenario('dhcp')">
+        <span class="kbd">1</span> DHCP (DORA)
+      </button>
+      <button id="btn-snat" onclick="startScenario('snat')">
+        <span class="kbd">2</span> SNAT / MASQUERADE
+      </button>
+      <button id="btn-dnat" onclick="startScenario('dnat')">
+        <span class="kbd">3</span> DNAT (:8080 → :8000)
+      </button>
+      <button id="btn-pause" onclick="togglePause()">
+        <span class="kbd">Espacio</span> <span id="pause-label">Pausar</span>
+      </button>
+      <button onclick="nextStepManual()">
+        <span class="kbd">N</span> Paso siguiente
+      </button>
+      <button onclick="resetScenario()">
+        <span class="kbd">R</span> Reiniciar
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage-card">
+      <svg viewBox="0 0 920 520" aria-label="Topología de red">
+        <!-- Zonas de red -->
+        <rect x="20" y="24" width="520" height="472" rx="22"
+              fill="rgba(56, 226, 157, 0.04)" stroke="#1e3a38" stroke-dasharray="7 6" stroke-width="1.5"/>
+        <text x="42" y="54" fill="#5ce6ac" font-size="15" font-weight="700">
+          red_oficina · 192.168.10.0/24 (LAN privada)
+        </text>
+
+        <rect x="565" y="24" width="335" height="472" rx="22"
+              fill="rgba(255, 179, 71, 0.04)" stroke="#48361f" stroke-dasharray="7 6" stroke-width="1.5"/>
+        <text x="588" y="54" fill="#ffc46b" font-size="15" font-weight="700">
+          red_externa · 10.99.0.0/24 (Internet)
+        </text>
+
+        <!-- Bus LAN vertical -->
+        <line id="link-bus" class="link-line" x1="275" y1="125" x2="275" y2="415"/>
+        <!-- Enlaces a cada nodo -->
+        <line id="link-dhcp" class="link-line" x1="220" y1="125" x2="275" y2="125"/>
+        <line id="link-pc" class="link-line" x1="220" y1="265" x2="275" y2="265"/>
+        <line id="link-nodo" class="link-line" x1="220" y1="415" x2="275" y2="415"/>
+        <line id="link-router-lan" class="link-line" x1="275" y1="265" x2="365" y2="265"/>
+        <line id="link-router-wan" class="link-line" x1="575" y1="265" x2="675" y2="265"/>
+
+        <!-- Nodo: dhcp_server -->
+        <g id="node-dhcp">
+          <rect id="box-dhcp" class="node-box" x="45" y="80" width="175" height="90" rx="14"/>
+          <text x="62" y="108" fill="#5ce6ac" font-size="12" font-weight="700">SERVIDOR DHCP</text>
+          <text x="62" y="129" fill="#e6eefc" font-size="16" font-weight="700">dhcp_server</text>
+          <text x="62" y="151" fill="#93a7c8" font-family="monospace" font-size="13">192.168.10.2 · UDP 67</text>
+        </g>
+
+        <!-- Nodo: pc_oficina -->
+        <g id="node-pc">
+          <rect id="box-pc" class="node-box" x="45" y="215" width="175" height="100" rx="14"/>
+          <text x="62" y="242" fill="#4dc4ff" font-size="12" font-weight="700">CLIENTE DHCP + WEB</text>
+          <text x="62" y="263" fill="#e6eefc" font-size="16" font-weight="700">pc_oficina</text>
+          <text id="svg-pc-ip" x="62" y="284" fill="#38e29d" font-family="monospace" font-size="13">IP: 192.168.10.50/24</text>
+          <text x="62" y="302" fill="#93a7c8" font-family="monospace" font-size="11.5">MAC 02:42:ac:11:00:50 · :8000</text>
+        </g>
+
+        <!-- Nodo: nodo_red -->
+        <g id="node-nodo">
+          <rect id="box-nodo" class="node-box" x="45" y="370" width="175" height="88" rx="14"/>
+          <text x="62" y="397" fill="#93a7c8" font-size="12" font-weight="700">HOST INTERNO</text>
+          <text x="62" y="418" fill="#e6eefc" font-size="16" font-weight="700">nodo_red</text>
+          <text x="62" y="440" fill="#93a7c8" font-family="monospace" font-size="13">192.168.10.3 (fija)</text>
+        </g>
+
+        <!-- Nodo: router_nat (cruza la frontera entre LAN y WAN) -->
+        <g id="node-router">
+          <rect id="box-router" class="node-box" x="365" y="195" width="210" height="140" rx="16"/>
+          <text x="385" y="223" fill="#ffb347" font-size="12" font-weight="700">ROUTER + NAT (iptables)</text>
+          <text x="385" y="246" fill="#e6eefc" font-size="17" font-weight="700">router_nat</text>
+          <text x="385" y="269" fill="#93a7c8" font-family="monospace" font-size="12.5">LAN: 192.168.10.254</text>
+          <text x="385" y="288" fill="#93a7c8" font-family="monospace" font-size="12.5">WAN: 10.99.0.254</text>
+          <text x="385" y="313" fill="#ffd28a" font-family="monospace" font-size="11.5">MASQUERADE · DNAT :8080</text>
+        </g>
+
+        <!-- Nodo: servidor_externo -->
+        <g id="node-ext">
+          <rect id="box-ext" class="node-box" x="675" y="215" width="200" height="100" rx="14"/>
+          <text x="693" y="242" fill="#ffb347" font-size="12" font-weight="700">INTERNET SIMULADO</text>
+          <text x="693" y="263" fill="#e6eefc" font-size="16" font-weight="700">servidor_externo</text>
+          <text x="693" y="284" fill="#ffc46b" font-family="monospace" font-size="13">10.99.0.2 · HTTP :8000</text>
+          <text x="693" y="302" fill="#93a7c8" font-family="monospace" font-size="11.5">Nunca ve 192.168.10.x</text>
+        </g>
+
+        <!-- Paquete animado -->
+        <g id="packet" class="packet-group">
+          <rect id="packet-bg" x="-95" y="-26" width="190" height="52" rx="12"
+                fill="#13253a" stroke="#38e29d" stroke-width="2.5"/>
+          <text id="packet-title" x="0" y="-5" text-anchor="middle"
+                fill="#ffffff" font-size="13" font-weight="700">DHCPDISCOVER</text>
+          <text id="packet-sub" x="0" y="14" text-anchor="middle"
+                fill="#b7d2ff" font-family="monospace" font-size="11">0.0.0.0:68 → 255.255.255.255:67</text>
+        </g>
+      </svg>
+
+      <div class="legend-bar">
+        <div>
+          <span class="pill dhcp">DHCP · UDP 67/68 (DORA)</span>
+          <span class="pill snat">SNAT · MASQUERADE (salida)</span>
+          <span class="pill dnat">DNAT · Port Forwarding :8080</span>
+        </div>
+        <span id="status-hint">Elegí un escenario con 1, 2 o 3</span>
+      </div>
+    </section>
+
+    <aside class="side-card">
+      <div>
+        <span id="scenario-pill" class="pill dhcp">Escenario 1 · DHCP</span>
+        <h2 id="scenario-title" class="mode-title" style="margin-top:.45rem;">
+          Intercambio DORA (4 mensajes)
+        </h2>
+      </div>
+
+      <ol id="step-list" class="step-list"></ol>
+
+      <div class="state-card">
+        <strong>Estado simulado en este paso</strong>
+        <div class="state-grid">
+          <div class="kv">
+            <span>IP de pc_oficina</span>
+            <code id="st-pc-ip">0.0.0.0 (sin IP)</code>
+          </div>
+          <div class="kv">
+            <span>Gateway por defecto</span>
+            <code id="st-gw">(ninguno)</code>
+          </div>
+          <div class="kv">
+            <span>Traducción conntrack</span>
+            <code id="st-nat">(sin traducción)</code>
+          </div>
+          <div class="kv">
+            <span>Origen visto afuera</span>
+            <code id="st-seen">-</code>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const COORDS = {
+      dhcp:   { x: 132, y: 125 },
+      busTop: { x: 275, y: 125 },
+      busMid: { x: 275, y: 265 },
+      pc:     { x: 132, y: 265 },
+      router: { x: 470, y: 265 },
+      ext:    { x: 775, y: 265 },
+    };
+
+    const SCENARIOS = {
+      dhcp: {
+        pillClass: "dhcp",
+        pillText: "Escenario 1 · DHCP (RFC 2131)",
+        title: "Intercambio DORA en red_oficina",
+        color: "#38e29d",
+        nodes: ["box-pc", "box-dhcp"],
+        links: ["link-pc", "link-bus", "link-dhcp"],
+        steps: [
+          {
+            name: "1. DHCPDISCOVER (broadcast)",
+            pktTitle: "1/4 DHCPDISCOVER",
+            pktSub: "0.0.0.0:68 → 255.255.255.255:67",
+            path: [COORDS.pc, COORDS.busMid, COORDS.busTop, COORDS.dhcp],
+            desc: "pc_oficina borró la IP de Docker y pregunta en broadcast si hay algún servidor DHCP en la LAN (xid=0x60853402).",
+            pcIp: "0.0.0.0 (sin IP)",
+            gw: "(ninguno)",
+            nat: "(tráfico local LAN)",
+            seen: "MAC 02:42:ac:11:00:50"
+          },
+          {
+            name: "2. DHCPOFFER (oferta del servidor)",
+            pktTitle: "2/4 DHCPOFFER",
+            pktSub: "192.168.10.2:67 → yiaddr .10.50",
+            path: [COORDS.dhcp, COORDS.busTop, COORDS.busMid, COORDS.pc],
+            desc: "dnsmasq reconoce la MAC reservada y ofrece 192.168.10.50/24, gateway .254 y DNS 8.8.8.8.",
+            pcIp: "0.0.0.0 (oferta .50)",
+            gw: "oferta: 192.168.10.254",
+            nat: "(tráfico local LAN)",
+            seen: "yiaddr = 192.168.10.50"
+          },
+          {
+            name: "3. DHCPREQUEST (acepta la oferta)",
+            pktTitle: "3/4 DHCPREQUEST",
+            pktSub: "pide 192.168.10.50 a srv .10.2",
+            path: [COORDS.pc, COORDS.busMid, COORDS.busTop, COORDS.dhcp],
+            desc: "El cliente solicita formalmente la IP 192.168.10.50 indicando en la opción 54 qué servidor eligió.",
+            pcIp: "solicitando .10.50",
+            gw: "pendiente de ACK",
+            nat: "(tráfico local LAN)",
+            seen: "opt 50=.50, opt 54=.2"
+          },
+          {
+            name: "4. DHCPACK (concesión confirmada)",
+            pktTitle: "4/4 DHCPACK",
+            pktSub: "lease 43200s (12h) confirmado",
+            path: [COORDS.dhcp, COORDS.busTop, COORDS.busMid, COORDS.pc],
+            desc: "dnsmasq anota el lease y udhcpc.script configura eth0 con 192.168.10.50/24 y ruta default vía 192.168.10.254.",
+            pcIp: "192.168.10.50/24",
+            gw: "192.168.10.254",
+            nat: "Listo para salir por NAT",
+            seen: "Lease activo (12 h)"
+          }
+        ]
+      },
+      snat: {
+        pillClass: "snat",
+        pillText: "Escenario 2 · SNAT / MASQUERADE",
+        title: "Salida a Internet con IP privada oculta",
+        color: "#ffb347",
+        nodes: ["box-pc", "box-router", "box-ext"],
+        links: ["link-pc", "link-router-lan", "link-router-wan"],
+        steps: [
+          {
+            name: "1. Paquete sale de pc_oficina (LAN)",
+            pktTitle: "GET / HTTP/1.1 (LAN)",
+            pktSub: "192.168.10.50:47110 → 10.99.0.2:8000",
+            path: [COORDS.pc, COORDS.busMid, COORDS.router],
+            desc: "pc_oficina envía la petición a 10.99.0.2:8000 usando su gateway por defecto (router_nat .254).",
+            pcIp: "192.168.10.50/24",
+            gw: "192.168.10.254",
+            nat: "Consultando POSTROUTING",
+            seen: "(aún en red privada)"
+          },
+          {
+            name: "2. router_nat aplica MASQUERADE",
+            pktTitle: "SNAT / MASQUERADE",
+            pktSub: "origen 192.168.10.50 → 10.99.0.254",
+            path: [COORDS.router, COORDS.ext],
+            desc: "En POSTROUTING el router reemplaza la IP origen privada por su IP externa 10.99.0.254 y guarda la entrada en conntrack.",
+            pcIp: "192.168.10.50/24",
+            gw: "192.168.10.254",
+            nat: ".10.50:47110 ↔ 10.99.0.254:47110",
+            seen: "10.99.0.254:47110"
+          },
+          {
+            name: "3. Respuesta de servidor_externo",
+            pktTitle: "HTTP 200 OK (WAN)",
+            pktSub: "10.99.0.2:8000 → 10.99.0.254:47110",
+            path: [COORDS.ext, COORDS.router],
+            desc: "El servidor público nunca vio 192.168.10.50: responde a la IP pública del router (10.99.0.254).",
+            pcIp: "192.168.10.50/24",
+            gw: "192.168.10.254",
+            nat: "conntrack invierte la traducción",
+            seen: "10.99.0.254:47110"
+          },
+          {
+            name: "4. Router devuelve el paquete al cliente",
+            pktTitle: "HTTP 200 OK (LAN)",
+            pktSub: "10.99.0.2:8000 → 192.168.10.50:47110",
+            path: [COORDS.router, COORDS.busMid, COORDS.pc],
+            desc: "Gracias a la tabla conntrack, router_nat sabe a qué host interno pertenece el puerto 47110 y entrega la respuesta.",
+            pcIp: "192.168.10.50/24",
+            gw: "192.168.10.254",
+            nat: "Conexión completada (pkts +1)",
+            seen: "Log externo: 10.99.0.254"
+          }
+        ]
+      },
+      dnat: {
+        pillClass: "dnat",
+        pillText: "Escenario 3 · DNAT / Port Forwarding",
+        title: "Publicar un servidor interno sin IP pública",
+        color: "#4dc4ff",
+        nodes: ["box-ext", "box-router", "box-pc"],
+        links: ["link-router-wan", "link-router-lan", "link-pc"],
+        steps: [
+          {
+            name: "1. Petición desde la red externa al router",
+            pktTitle: "GET :8080 (desde afuera)",
+            pktSub: "10.99.0.2 → 10.99.0.254:8080",
+            path: [COORDS.ext, COORDS.router],
+            desc: "Desde afuera no se puede enrutar a 192.168.10.50 (RFC 1918). El cliente externo apunta a 10.99.0.254:8080.",
+            pcIp: "192.168.10.50:8000",
+            gw: "192.168.10.254",
+            nat: "Regla PREROUTING tcp dpt:8080",
+            seen: "Origen: 10.99.0.2"
+          },
+          {
+            name: "2. PREROUTING aplica DNAT al destino",
+            pktTitle: "DNAT → 192.168.10.50:8000",
+            pktSub: "10.99.0.2 → 192.168.10.50:8000",
+            path: [COORDS.router, COORDS.busMid, COORDS.pc],
+            desc: "El router reescribe la IP y puerto de DESTINO (10.99.0.254:8080 → 192.168.10.50:8000), dejando el origen 10.99.0.2 intacto.",
+            pcIp: "192.168.10.50:8000",
+            gw: "192.168.10.254",
+            nat: "dst :8080 → 192.168.10.50:8000",
+            seen: "Log interno ve 10.99.0.2"
+          },
+          {
+            name: "3. Respuesta del servidor web interno",
+            pktTitle: "HTTP 200 (Servidor interno)",
+            pktSub: "192.168.10.50:8000 → 10.99.0.2",
+            path: [COORDS.pc, COORDS.busMid, COORDS.router],
+            desc: "pc_oficina responde a 10.99.0.2 enviando el paquete a su gateway por defecto (router_nat).",
+            pcIp: "192.168.10.50:8000",
+            gw: "192.168.10.254",
+            nat: "conntrack restaura origen :8080",
+            seen: "Log interno: 10.99.0.2"
+          },
+          {
+            name: "4. El router devuelve desde 10.99.0.254:8080",
+            pktTitle: "HTTP 200 OK (:8080)",
+            pktSub: "10.99.0.254:8080 → 10.99.0.2",
+            path: [COORDS.router, COORDS.ext],
+            desc: "El router reescribe el origen de vuelta a 10.99.0.254:8080 para que el cliente externo acepte el paquete TCP.",
+            pcIp: "192.168.10.50:8000",
+            gw: "192.168.10.254",
+            nat: "Port forwarding completado",
+            seen: "Cliente recibe página interna"
+          }
+        ]
+      }
+    };
+
+    let currentKey = "dhcp";
+    let stepIndex = 0;
+    let paused = false;
+    let animFrame = null;
+    let stepTimer = null;
+
+    function clearHighlights() {
+      document.querySelectorAll(".node-box").forEach(el => {
+        el.classList.remove("highlight-dhcp", "highlight-snat", "highlight-dnat");
+      });
+      document.querySelectorAll(".link-line").forEach(el => {
+        el.classList.remove("active-dhcp", "active-snat", "active-dnat");
+      });
+      ["dhcp", "snat", "dnat"].forEach(k => {
+        document.getElementById("btn-" + k).className = "";
+      });
+    }
+
+    function renderStepList(scenario, activeIdx) {
+      const list = document.getElementById("step-list");
+      list.innerHTML = "";
+      scenario.steps.forEach((s, idx) => {
+        const li = document.createElement("li");
+        li.className = "step-item" + (idx === activeIdx ? " current " + currentKey : "");
+        li.innerHTML = `
+          <div class="step-head">
+            <span>${s.name}</span>
+            <span>${idx === activeIdx ? "● En curso" : idx < activeIdx ? "✓" : ""}</span>
+          </div>
+          <div class="step-pkt">${s.pktSub}</div>
+          <p class="step-desc">${s.desc}</p>
+        `;
+        li.onclick = () => {
+          stopTimers();
+          stepIndex = idx;
+          runStep();
+        };
+        list.appendChild(li);
+      });
+    }
+
+    function updateStateBox(step) {
+      document.getElementById("st-pc-ip").textContent = step.pcIp;
+      document.getElementById("st-gw").textContent = step.gw;
+      document.getElementById("st-nat").textContent = step.nat;
+      document.getElementById("st-seen").textContent = step.seen;
+      document.getElementById("svg-pc-ip").textContent = "IP: " + step.pcIp;
+    }
+
+    function stopTimers() {
+      if (animFrame) cancelAnimationFrame(animFrame);
+      if (stepTimer) clearTimeout(stepTimer);
+      animFrame = null;
+      stepTimer = null;
+    }
+
+    function animatePath(points, color, titleText, subText, onDone) {
+      const pkt = document.getElementById("packet");
+      const bg = document.getElementById("packet-bg");
+      document.getElementById("packet-title").textContent = titleText;
+      document.getElementById("packet-sub").textContent = subText;
+      bg.setAttribute("stroke", color);
+      pkt.classList.add("visible");
+
+      const segments = [];
+      let totalLen = 0;
+      for (let i = 0; i < points.length - 1; i++) {
+        const dx = points[i + 1].x - points[i].x;
+        const dy = points[i + 1].y - points[i].y;
+        const len = Math.hypot(dx, dy);
+        segments.push({ from: points[i], to: points[i + 1], len });
+        totalLen += len;
+      }
+
+      const duration = 1750;
+      let startTs = null;
+
+      function tick(ts) {
+        if (paused) {
+          startTs = null;
+          animFrame = requestAnimationFrame(tick);
+          return;
+        }
+        if (startTs === null) startTs = ts;
+        const progress = Math.min(1, (ts - startTs) / duration);
+        let targetDist = progress * totalLen;
+        let pos = points[points.length - 1];
+        for (const seg of segments) {
+          if (targetDist <= seg.len || seg === segments[segments.length - 1]) {
+            const t = seg.len === 0 ? 1 : Math.min(1, targetDist / seg.len);
+            pos = {
+              x: seg.from.x + (seg.to.x - seg.from.x) * t,
+              y: seg.from.y + (seg.to.y - seg.from.y) * t,
+            };
+            break;
+          }
+          targetDist -= seg.len;
+        }
+        pkt.setAttribute("transform", `translate(${pos.x}, ${pos.y})`);
+        if (progress < 1) {
+          animFrame = requestAnimationFrame(tick);
+        } else if (onDone) {
+          onDone();
+        }
+      }
+
+      animFrame = requestAnimationFrame(tick);
+    }
+
+    function runStep() {
+      const scenario = SCENARIOS[currentKey];
+      const step = scenario.steps[stepIndex];
+      renderStepList(scenario, stepIndex);
+      updateStateBox(step);
+      document.getElementById("status-hint").textContent =
+        `${scenario.title} — Paso ${stepIndex + 1} de ${scenario.steps.length}`;
+
+      animatePath(step.path, scenario.color, step.pktTitle, step.pktSub, () => {
+        stepTimer = setTimeout(() => {
+          if (!paused && stepIndex < scenario.steps.length - 1) {
+            stepIndex++;
+            runStep();
+          }
+        }, 1250);
+      });
+    }
+
+    function startScenario(key) {
+      stopTimers();
+      currentKey = key;
+      stepIndex = 0;
+      paused = false;
+      document.getElementById("pause-label").textContent = "Pausar";
+
+      const scenario = SCENARIOS[key];
+      clearHighlights();
+      document.getElementById("btn-" + key).classList.add("active-" + key);
+      scenario.nodes.forEach(id => {
+        document.getElementById(id).classList.add("highlight-" + key);
+      });
+      scenario.links.forEach(id => {
+        document.getElementById(id).classList.add("active-" + key);
+      });
+
+      const pill = document.getElementById("scenario-pill");
+      pill.className = "pill " + scenario.pillClass;
+      pill.textContent = scenario.pillText;
+      document.getElementById("scenario-title").textContent = scenario.title;
+
+      runStep();
+    }
+
+    function togglePause() {
+      paused = !paused;
+      document.getElementById("pause-label").textContent = paused ? "Reanudar" : "Pausar";
+    }
+
+    function nextStepManual() {
+      stopTimers();
+      const scenario = SCENARIOS[currentKey];
+      stepIndex = (stepIndex + 1) % scenario.steps.length;
+      runStep();
+    }
+
+    function resetScenario() {
+      startScenario(currentKey);
+    }
+
+    window.addEventListener("keydown", (ev) => {
+      if (ev.key === "1") startScenario("dhcp");
+      else if (ev.key === "2") startScenario("snat");
+      else if (ev.key === "3") startScenario("dnat");
+      else if (ev.key === " ") { ev.preventDefault(); togglePause(); }
+      else if (ev.key.toLowerCase() === "n") nextStepManual();
+      else if (ev.key.toLowerCase() === "r") resetScenario();
+    });
+
+    startScenario("dhcp");
+  </script>
+</body>
+</html>

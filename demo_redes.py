@@ -7,9 +7,12 @@ Es la herramienta para la defensa en clase.
 
 Uso:
 
-    python3 demo_redes.py            # menu interactivo
-    python3 demo_redes.py dora       # ejecuta una accion concreta
-    python3 demo_redes.py all        # recorrido completo de la demo
+    python3 demo_redes.py                   # menu interactivo
+    python3 demo_redes.py --presentacion    # modo diapositiva con topologia
+    python3 demo_redes.py dora              # ejecuta una accion concreta
+    python3 demo_redes.py all               # recorrido completo de la demo
+    python3 demo_redes.py visual            # abre la topologia SVG animada
+    python3 demo_redes.py dashboard         # inicia el dashboard web en vivo
 
 Acciones:
     up        Levantar el laboratorio
@@ -21,6 +24,8 @@ Acciones:
     conntrack Ver la tabla de conexiones NAT del router
     dnat      Acceder a un servidor interno desde la red externa (port forwarding)
     ping      Probar conectividad interna, externa y a Internet
+    visual    Abrir la pagina SVG animada (topologia + DORA/SNAT/DNAT)
+    dashboard Iniciar el dashboard en vivo en http://127.0.0.1:9000
     down      Apagar y limpiar el laboratorio
 
 Requisitos: Docker en marcha. En Linux, si el usuario no esta en el grupo
@@ -31,11 +36,16 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shlex
 import shutil
 import subprocess
 import sys
 import time
+import webbrowser
+from pathlib import Path
+
+import demo_tables
 
 # ---------------------------------------------------------------------------
 # Presentacion
@@ -48,23 +58,99 @@ RESET = "" if NO_COLOR else "\033[0m"
 GREEN = "" if NO_COLOR else "\033[32m"
 YELLOW = "" if NO_COLOR else "\033[33m"
 CYAN = "" if NO_COLOR else "\033[36m"
+MAGENTA = "" if NO_COLOR else "\033[35m"
 RED = "" if NO_COLOR else "\033[31m"
 
+# Estado global de modo presentacion / verbosidad
+PRESENTATION = False
+VERBOSE = False
 
-def title(text: str) -> None:
+ROOT_DIR = Path(__file__).resolve().parent
+
+
+def clear_screen() -> None:
+    if PRESENTATION and sys.stdout.isatty() and not NO_COLOR:
+        sys.stdout.write("\033[2J\033[H")
+        sys.stdout.flush()
+
+
+def render_topology(highlight: str | None = None, pc_ip: str = "192.168.10.50") -> None:
+    """Dibuja la topologia del laboratorio resaltando el camino activo."""
+    dhcp_c = f"{BOLD}{GREEN}" if highlight == "dhcp" else ""
+    snat_c = f"{BOLD}{YELLOW}" if highlight == "snat" else ""
+    dnat_c = f"{BOLD}{CYAN}" if highlight == "dnat" else ""
+    lan_c = dhcp_c or snat_c or dnat_c
+    wan_c = snat_c or dnat_c
+    r = RESET if (dhcp_c or snat_c or dnat_c) else ""
+
+    badge = {
+        "dhcp": f"{GREEN}Camino activo: DHCP (DORA en red_oficina){RESET}",
+        "snat": f"{YELLOW}Camino activo: SNAT / MASQUERADE (LAN -> Router -> Internet){RESET}",
+        "dnat": f"{CYAN}Camino activo: DNAT / Port Forwarding (Internet -> Router:8080 -> PC:8000){RESET}",
+    }.get(highlight or "", f"{DIM}Topologia del laboratorio{RESET}")
+
+    print(f"  {badge}")
+    print(f"  {DIM}red_oficina 192.168.10.0/24{RESET}                                  {DIM}red_externa 10.99.0.0/24{RESET}")
+    print(
+        f"  {dhcp_c}+--------------------+{r}                                      "
+        f"{wan_c}+----------------------+{r}"
+    )
+    print(
+        f"  {dhcp_c}| dhcp_server (.2)   |{r}---+                              "
+        f"+---| {wan_c}servidor_externo (.2){r}|"
+    )
+    print(
+        f"  {dhcp_c}| dnsmasq UDP 67     |{r}   |   {lan_c}+----------------------+{r}   |   "
+        f"{wan_c}| web publico :8000    |{r}"
+    )
+    print(
+        f"  {dhcp_c}+--------------------+{r}   +---| {lan_c}router_nat           {r}|---+   "
+        f"{wan_c}+----------------------+{r}"
+    )
+    print(
+        f"  {lan_c}+--------------------+{r}   |   | {lan_c}.254 (LAN) / .254(WAN){r}|"
+    )
+    print(
+        f"  {lan_c}| pc_oficina ({pc_ip:>3})|{r}---+   | {snat_c}MASQUERADE{r} / {dnat_c}DNAT:8080{r}|"
+    )
+    print(
+        f"  {lan_c}| udhcpc + web :8000 |{r}   |   {lan_c}+----------------------+{r}"
+    )
+    print(f"  {lan_c}+--------------------+{r}   |")
+    print(f"  +--------------------+   |")
+    print(f"  | nodo_red (.3)      |---+")
+    print(f"  +--------------------+")
+
+
+def title(text: str, *, highlight: str | None = None) -> None:
+    clear_screen()
     print()
-    print("=" * 76)
+    print("=" * 78)
     print(f" {BOLD}{text}{RESET}")
-    print("=" * 76)
+    print("=" * 78)
+    if PRESENTATION or highlight is not None:
+        render_topology(highlight=highlight)
+        print("-" * 78)
 
 
 def step(number: str, text: str) -> None:
-    print(f"\n{BOLD}{CYAN}[{number}]{RESET} {text}")
+    print(f"\n{BOLD}{CYAN}[{number}]{RESET} {BOLD}{text}{RESET}")
 
 
 def explain(text: str) -> None:
     for line in text.strip().splitlines():
         print(f"  {line}")
+
+
+def summary_box(items: list[str]) -> None:
+    """Cuadro final 'Que acabamos de ver' para cerrar cada diapositiva."""
+    if not items:
+        return
+    print()
+    print(f"  {BOLD}{GREEN}+-- Que acabamos de demostrar -----------------------------------------------+{RESET}")
+    for item in items:
+        print(f"  {GREEN}|{RESET}  * {item}")
+    print(f"  {BOLD}{GREEN}+----------------------------------------------------------------------------+{RESET}")
 
 
 def ok(text: str) -> None:
@@ -81,7 +167,8 @@ def fail(text: str) -> None:
 
 def dnsmasq_events(lab: "Lab", tail: int = 8) -> None:
     """Muestra solo las lineas de DORA del log de dnsmasq (sin el volcado de opciones)."""
-    print(f"{DIM}$ docker logs dhcp_server   (filtrando solo los mensajes DORA){RESET}")
+    if not PRESENTATION or VERBOSE:
+        print(f"{DIM}$ docker logs dhcp_server   (filtrando solo los mensajes DORA){RESET}")
     lines = [
         line
         for line in lab.output("logs", "dhcp_server").splitlines()
@@ -109,6 +196,16 @@ def wait_for_process(
             return True
         time.sleep(0.1)
     return False
+
+
+def _rule_packets(lab: "Lab", chain: str, target: str) -> int | None:
+    """Lee el contador de paquetes de una regla de la tabla nat en router_nat."""
+    raw = lab.output("exec", "router_nat", "iptables", "-t", "nat", "-L", chain, "-v", "-n", "-x")
+    for line in raw.splitlines():
+        tokens = line.split()
+        if len(tokens) >= 3 and tokens[2] == target and tokens[0].isdigit():
+            return int(tokens[0])
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -186,7 +283,8 @@ class Lab:
         quiet: bool = False,
         timeout: int | None = 300,
     ) -> subprocess.CompletedProcess:
-        if not quiet:
+        show_cmd = not quiet and (not PRESENTATION or VERBOSE)
+        if show_cmd:
             print(f"{DIM}$ {shlex.join(cmd)}{RESET}")
         try:
             result = subprocess.run(
@@ -227,6 +325,16 @@ class Lab:
 
     def require_up(self) -> bool:
         if self.is_running("pc_oficina") and self.is_running("router_nat"):
+            # Si el contenedor quedo de una rama vieja y perdio el bind-mount
+            # (/opt/pc/udhcpc.script), recreamos transparentemente.
+            has_script = self.d(
+                "exec", "pc_oficina", "test", "-f", "/opt/pc/udhcpc.script",
+                capture=True, quiet=True,
+            ).returncode == 0
+            if not has_script:
+                warn("Recreando contenedores para refrescar volumenes montados...")
+                self.comp("up", "-d", "--force-recreate", quiet=True)
+                time.sleep(2)
             return True
         warn("El laboratorio no esta levantado.")
         if not sys.stdin.isatty():
@@ -244,7 +352,7 @@ class Lab:
 # ---------------------------------------------------------------------------
 
 def action_up(lab: Lab) -> None:
-    title("1. Levantando el laboratorio")
+    title("1. Levantando el laboratorio", highlight="dhcp")
     explain("""
 Se crean dos redes y cinco contenedores:
   red_oficina 192.168.10.0/24  -> dhcp_server .2, nodo_red .3, router .254
@@ -268,7 +376,7 @@ Se crean dos redes y cinco contenedores:
     print()
 
     if ip:
-        ok(f"pc_oficina obtuvo la IP {ip} por DHCP")
+        ok(f"pc_oficina obtuvo la IP {BOLD}{GREEN}{ip}{RESET} por DHCP")
     else:
         fail("No se pudo confirmar la IP del cliente. Revisa: docker logs pc_oficina")
 
@@ -290,7 +398,7 @@ def action_status(lab: Lab) -> None:
 def action_dhcp(lab: Lab) -> None:
     if not lab.require_up():
         return
-    title("3. DHCP: configuracion que recibio el cliente")
+    title("3. DHCP: configuracion que recibio el cliente", highlight="dhcp")
 
     step("a", "IP y MAC de pc_oficina (lo entrego el servidor DHCP)")
     explain("""
@@ -321,11 +429,17 @@ interfaz, la IP y la MAC. El numero inicial es un id interno de dnsmasq.
 """)
     dnsmasq_events(lab, tail=8)
 
+    summary_box([
+        "pc_oficina descarto la IP de Docker y pidio configuracion con udhcpc.",
+        "Recibio IP 192.168.10.50/24 (reserva por MAC 02:42:ac:11:00:50) y gateway 192.168.10.254.",
+        "El servidor registro la concesion (lease) por 12 horas en /tmp/dnsmasq.leases.",
+    ])
+
 
 def action_dora(lab: Lab) -> None:
     if not lab.require_up():
         return
-    title("4. DHCP: capturando el intercambio DORA")
+    title("4. DHCP: capturando el intercambio DORA", highlight="dhcp")
 
     explain("""
 DHCP usa 4 mensajes (DORA):
@@ -346,10 +460,11 @@ para que el archivo quede completo aunque tcpdump siga corriendo.
 """)
     lab.sh("pc_oficina", "pkill -INT tcpdump 2>/dev/null || true; "
                          "while pgrep tcpdump >/dev/null; do sleep 0.1; done; "
-                         "rm -f /tmp/dora.pcap")
+                         "rm -f /tmp/dora.pcap", quiet=PRESENTATION and not VERBOSE)
     lab.d(
         "exec", "-d", "pc_oficina", "sh", "-c",
         "exec tcpdump -U -i eth0 -c 4 -w /tmp/dora.pcap 'udp port 67 or udp port 68'",
+        quiet=PRESENTATION and not VERBOSE,
     )
     if not wait_for_process(lab, "pc_oficina", "tcpdump", present=True):
         warn("tcpdump no llego a arrancar; se intenta igual la captura.")
@@ -364,20 +479,23 @@ para que el archivo quede completo aunque tcpdump siga corriendo.
     # tcpdump sale solo al capturar los 4 paquetes; si no, lo cortamos.
     wait_for_process(lab, "pc_oficina", "tcpdump", present=False, timeout=6.0)
     lab.sh("pc_oficina", "pkill -INT tcpdump 2>/dev/null || true; "
-                         "while pgrep tcpdump >/dev/null; do sleep 0.1; done; sleep 0.3")
+                         "while pgrep tcpdump >/dev/null; do sleep 0.1; done; sleep 0.3",
+           quiet=PRESENTATION and not VERBOSE)
 
-    step("4/5", "Paquetes DHCP capturados (DORA)")
-    explain("""
-En la salida se ven los 4 mensajes, con su tipo (opcion 53) y el mismo
-xid en todos. Ademas:
-  * DISCOVER y REQUEST salen del puerto 68 hacia el 67 (broadcast)
-  * OFFER y ACK salen del puerto 67 hacia el 68
-""")
-    print(f"{DIM}$ docker exec pc_oficina tcpdump -nn -v -r /tmp/dora.pcap{RESET}")
-    capture = lab.output("exec", "pc_oficina", "tcpdump", "-nn", "-v", "-r", "/tmp/dora.pcap")
-    print(capture)
-    if "DHCP-Message" not in capture:
-        warn("La captura quedo vacia; volve a ejecutar la accion.")
+    step("4/5", "Paquetes DHCP capturados (tabla DORA)")
+    packets, raw_capture = demo_tables.collect_dora(
+        lab.docker,
+        lambda: lab.output("exec", "pc_oficina", "tcpdump", "-nn", "-v", "-r", "/tmp/dora.pcap"),
+    )
+    if packets:
+        print(demo_tables.format_dora_table(packets, use_color=not NO_COLOR))
+        if VERBOSE or not PRESENTATION:
+            print(f"\n{DIM}$ docker exec pc_oficina tcpdump -nn -v -r /tmp/dora.pcap{RESET}")
+            print(raw_capture)
+    else:
+        print(raw_capture)
+        if "DHCP-Message" not in raw_capture:
+            warn("La captura quedo vacia; volve a ejecutar la accion.")
 
     step("5/5", "Registro del servidor DHCP (lado servidor)")
     dnsmasq_events(lab, tail=4)
@@ -386,11 +504,17 @@ xid en todos. Ademas:
     ok("La IP se renovo y sigue siendo la misma (el servidor recuerda la concesion por MAC).")
     lab.d("exec", "pc_oficina", "ip", "-4", "-brief", "addr", "show", "eth0")
 
+    summary_box([
+        "DISCOVER y REQUEST salieron desde 0.0.0.0:68 hacia 255.255.255.255:67 (broadcast).",
+        "OFFER y ACK volvieron desde 192.168.10.2:67 con yiaddr = 192.168.10.50.",
+        "Los 4 mensajes comparten el mismo xid: identifican una unica transaccion DORA.",
+    ])
+
 
 def action_nat(lab: Lab) -> None:
     if not lab.require_up():
         return
-    title("5. NAT: reglas configuradas en el router")
+    title("5. NAT: reglas configuradas en el router", highlight="snat")
 
     step("a", "SNAT / MASQUERADE (salida de la red interna)")
     explain("""
@@ -414,11 +538,17 @@ que se usa para publicar un servidor interno en Internet.
     print()
     ok("El router reenvia paquetes entre las dos redes y traduce direcciones.")
 
+    summary_box([
+        "ip_forward = 1 habilita el enrutamiento entre red_oficina y red_externa.",
+        "POSTROUTING MASQUERADE oculta toda la subred 192.168.10.0/24 detras de 10.99.0.254.",
+        "PREROUTING DNAT publica 10.99.0.254:8080 hacia el servidor privado 192.168.10.50:8000.",
+    ])
+
 
 def action_traffic(lab: Lab) -> None:
     if not lab.require_up():
         return
-    title("6. NAT en accion: trafico interno -> externo")
+    title("6. NAT en accion: trafico interno -> externo (SNAT / MASQUERADE)", highlight="snat")
 
     explain("""
 Vamos a pedir una pagina al servidor externo (10.99.0.2:8000) desde
@@ -428,15 +558,18 @@ funciona, la IP de origen NO sera 192.168.10.50 sino la del router.
 """)
 
     step("1/5", "Reglas y contadores ANTES del trafico")
+    pkts_before = _rule_packets(lab, "POSTROUTING", "MASQUERADE")
     lab.d("exec", "router_nat", "iptables", "-t", "nat", "-L", "POSTROUTING", "-v", "-n")
 
     step("2/5", "Iniciando captura en el servidor externo")
     lab.sh("servidor_externo", "pkill -INT tcpdump 2>/dev/null || true; "
                                "while pgrep tcpdump >/dev/null; do sleep 0.1; done; "
-                               "rm -f /tmp/nat.pcap")
+                               "rm -f /tmp/nat.pcap",
+           quiet=PRESENTATION and not VERBOSE)
     lab.d(
         "exec", "-d", "servidor_externo", "sh", "-c",
         "exec tcpdump -U -i eth0 -w /tmp/nat.pcap 'tcp port 8000'",
+        quiet=PRESENTATION and not VERBOSE,
     )
     wait_for_process(lab, "servidor_externo", "tcpdump", present=True)
     time.sleep(0.5)
@@ -449,24 +582,34 @@ funciona, la IP de origen NO sera 192.168.10.50 sino la del router.
     )
     lab.sh("pc_oficina", "grep -o '<title>[^<]*</title>' /tmp/respuesta.html || true")
 
-    step("4/5", "Deteniendo la captura y leyendo los paquetes")
+    step("4/5", "Deteniendo la captura y analizando la traduccion NAT")
+    time.sleep(0.4)
     lab.sh("servidor_externo", "pkill -INT tcpdump 2>/dev/null || true; "
-                               "while pgrep tcpdump >/dev/null; do sleep 0.1; done")
-    explain("""
-Mira la columna de origen: los paquetes llegan desde 10.99.0.254 (la IP
-del router), no desde 192.168.10.50. Eso es exactamente lo que hace el
-MASQUERADE. La respuesta vuelve al router, que recuerda la traduccion y
-se la entrega al cliente.
-""")
-    lab.d("exec", "servidor_externo", "tcpdump", "-nn", "-r", "/tmp/nat.pcap", "-c", "8")
+                               "while pgrep tcpdump >/dev/null; do sleep 0.1; done; sleep 0.2",
+           quiet=PRESENTATION and not VERBOSE)
+    pkts_after = _rule_packets(lab, "POSTROUTING", "MASQUERADE")
+    packets, raw_nat = demo_tables.collect_nat(
+        lab.docker,
+        lambda: lab.output("exec", "servidor_externo", "tcpdump", "-nn", "-r", "/tmp/nat.pcap", "-c", "8"),
+    )
+    print(
+        demo_tables.format_snat_summary(
+            packets,
+            pkts_before=pkts_before,
+            pkts_after=pkts_after,
+            use_color=not NO_COLOR,
+        )
+    )
+    if VERBOSE or not PRESENTATION:
+        print(f"\n{DIM}$ docker exec servidor_externo tcpdump -nn -r /tmp/nat.pcap -c 8{RESET}")
+        print(raw_nat)
 
     step("5/5", "Contadores DESPUES del trafico y log del servidor")
     explain("""
 Ojo: el contador de MASQUERADE sube de a 1 por conexion, no por paquete.
 La tabla nat solo se consulta para el primer paquete de cada conexion;
 los siguientes ya estan traducidos en la tabla de conntrack y no vuelven
-a pasar por la regla. El contador es la prueba de que la conexion se
-tradujo.
+a pasar por la regla.
 """)
     lab.d("exec", "router_nat", "iptables", "-t", "nat", "-L", "POSTROUTING", "-v", "-n")
     lab.d("logs", "--tail", "5", "servidor_externo")
@@ -474,11 +617,17 @@ tradujo.
     print()
     ok("El trafico salio con la IP del router: NAT comprobado.")
 
+    summary_box([
+        "pc_oficina inicio la conexion desde su IP privada 192.168.10.50.",
+        "router_nat reescribio el origen a 10.99.0.254 antes de salir a red_externa.",
+        "servidor_externo registro la visita como 10.99.0.254 y nunca vio la red privada.",
+    ])
+
 
 def action_conntrack(lab: Lab) -> None:
     if not lab.require_up():
         return
-    title("7. NAT: tabla de conexiones (conntrack)")
+    title("7. NAT: tabla de conexiones (conntrack)", highlight="snat")
     explain("""
 El router recuerda cada traduccion en la tabla de conntrack para poder
 devolver las respuestas al cliente correcto. Cada linea muestra:
@@ -507,7 +656,7 @@ reglas NAT.
 def action_dnat(lab: Lab) -> None:
     if not lab.require_up():
         return
-    title("8. DNAT: acceder a un servidor interno desde afuera")
+    title("8. DNAT: acceder a un servidor interno desde afuera", highlight="dnat")
     explain("""
 pc_oficina corre un servidor web en el puerto 8000, pero es una IP privada:
 desde la red externa no se puede llegar a 192.168.10.50 directamente.
@@ -515,7 +664,8 @@ El router publica ese servicio en 10.99.0.254:8080 mediante DNAT.
 Vamos a pedirlo desde el servidor externo (como si fueramos Internet).
 """)
 
-    step("1/3", "Regla DNAT del router")
+    step("1/3", "Regla DNAT del router (antes de la peticion)")
+    pkts_before = _rule_packets(lab, "PREROUTING", "DNAT")
     lab.d("exec", "router_nat", "iptables", "-t", "nat", "-L", "PREROUTING", "-v", "-n")
 
     step("2/3", "Peticion desde la red externa a 10.99.0.254:8080")
@@ -526,23 +676,33 @@ Vamos a pedirlo desde el servidor externo (como si fueramos Internet).
     )
     lab.sh("servidor_externo", "grep -o '<title>[^<]*</title>' /tmp/interno.html || true")
 
-    step("3/3", "Log del servidor interno: quien lo visito")
-    explain("""
-El DNAT cambia la IP de destino a 192.168.10.50 antes de reenviar el
-paquete, pero deja intacta la IP de origen: por eso el servidor interno
-ve la IP original del cliente externo (10.99.0.2). La respuesta vuelve
-por el router, que la traduce de vuelta al puerto 8080.
-""")
-    lab.sh("pc_oficina", "tail -3 /tmp/http.log || true")
+    step("3/3", "Traduccion DNAT y registro del servidor interno")
+    pkts_after = _rule_packets(lab, "PREROUTING", "DNAT")
+    log_tail = lab.output("exec", "pc_oficina", "sh", "-c", "tail -3 /tmp/http.log || true")
+    last_line = log_tail.splitlines()[-1] if log_tail else ""
+    print(
+        demo_tables.format_dnat_summary(
+            http_log_line=last_line,
+            pkts_before=pkts_before,
+            pkts_after=pkts_after,
+            use_color=not NO_COLOR,
+        )
+    )
 
     print()
     ok("Se llego a un servidor privado desde la red externa usando DNAT.")
+
+    summary_box([
+        "El cliente externo conecto a 10.99.0.254:8080 (unica IP visible desde afuera).",
+        "PREROUTING tradujo el destino a 192.168.10.50:8000 y reenvio el paquete a la LAN.",
+        "pc_oficina vio como origen a 10.99.0.2: DNAT reescribe el destino, no el origen.",
+    ])
 
 
 def action_ping(lab: Lab) -> None:
     if not lab.require_up():
         return
-    title("9. Conectividad")
+    title("9. Conectividad", highlight="snat")
     step("a", "pc_oficina -> nodo_red (dentro de la red local, sin NAT)")
     lab.d("exec", "pc_oficina", "ping", "-c", "3", "nodo_red")
 
@@ -556,6 +716,55 @@ la red no bloquee ICMP. Si falla, no afecta a la demo: los pasos
 anteriores ya prueban el NAT.
 """)
     lab.d("exec", "pc_oficina", "ping", "-c", "2", "-W", "2", "8.8.8.8")
+
+
+def _open_url_or_path(target: str) -> None:
+    if shutil.which("xdg-open"):
+        subprocess.Popen(
+            ["xdg-open", target],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return
+    try:
+        webbrowser.open(target)
+    except Exception:
+        pass
+
+
+def action_visual(_lab: Lab) -> None:
+    title("Topologia SVG animada (DORA / SNAT / DNAT)")
+    svg_page = ROOT_DIR / "web" / "demo" / "index.html"
+    if not svg_page.exists():
+        fail(f"No se encontro {svg_page}")
+        return
+    url = svg_page.as_uri()
+    explain(f"""
+Abriendo la pagina interactiva en el navegador:
+  {BOLD}{CYAN}{url}{RESET}
+
+Atajos de teclado dentro de la pagina:
+  [1] Animar DHCP (DORA)
+  [2] Animar SNAT / MASQUERADE (salida a Internet)
+  [3] Animar DNAT / Port Forwarding (entrada al servidor interno)
+  [Espacio] Pausar / reanudar   |   [N] Paso a paso   |   [R] Reiniciar
+""")
+    _open_url_or_path(str(svg_page))
+    ok("Pagina abierta (si no se abrio sola, copia la ruta en Firefox).")
+
+
+def action_dashboard(_lab: Lab) -> None:
+    title("Dashboard en vivo del laboratorio")
+    dashboard_script = ROOT_DIR / "dashboard.py"
+    if not dashboard_script.exists():
+        fail(f"No se encontro {dashboard_script}")
+        return
+    explain("""
+Iniciando servidor local en http://127.0.0.1:9000 ...
+Muestra estado real de los 5 contenedores, lease DHCP, contadores NAT y
+permite lanzar las acciones con salida en vivo. Presiona Ctrl+C para salir.
+""")
+    subprocess.run([sys.executable, str(dashboard_script)], check=False)
 
 
 def action_down(lab: Lab) -> None:
@@ -574,6 +783,8 @@ ACTIONS = {
     "conntrack": action_conntrack,
     "dnat": action_dnat,
     "ping": action_ping,
+    "visual": action_visual,
+    "dashboard": action_dashboard,
     "down": action_down,
 }
 
@@ -581,13 +792,15 @@ MENU = [
     ("1", "up", "Levantar el laboratorio"),
     ("2", "status", "Ver estado e IPs de los contenedores"),
     ("3", "dhcp", "DHCP: IP, ruta y concesiones del cliente"),
-    ("4", "dora", "DHCP: capturar el intercambio DORA"),
+    ("4", "dora", "DHCP: capturar el intercambio DORA (tabla)"),
     ("5", "nat", "NAT: reglas y contadores del router"),
-    ("6", "traffic", "NAT: generar trafico y capturarlo"),
+    ("6", "traffic", "NAT: generar trafico y ver traduccion SNAT"),
     ("7", "conntrack", "NAT: tabla de conexiones"),
     ("8", "dnat", "DNAT: acceder a un servidor interno desde afuera"),
     ("9", "ping", "Probar conectividad"),
-    ("10", "down", "Apagar y limpiar"),
+    ("10", "visual", "Abrir pagina SVG animada en el navegador"),
+    ("11", "dashboard", "Iniciar dashboard web en vivo (puerto 9000)"),
+    ("12", "down", "Apagar y limpiar"),
 ]
 
 FULL_DEMO = ["up", "dhcp", "dora", "nat", "traffic", "conntrack", "dnat", "ping"]
@@ -612,7 +825,8 @@ def run_action(lab: Lab, name: str, pause: bool) -> None:
 
 def menu(lab: Lab, pause: bool) -> None:
     while True:
-        title("Laboratorio DHCP + NAT  |  Redes I")
+        mode_tag = f"  {GREEN}[MODO PRESENTACION]{RESET}" if PRESENTATION else ""
+        title(f"Laboratorio DHCP + NAT  |  Redes I{mode_tag}")
         for number, _name, label in MENU:
             print(f"  {number:>2}) {label}")
         print("   0) Salir")
@@ -649,7 +863,15 @@ def main(argv: list[str] | None = None) -> int:
                         help="accion a ejecutar (si se omite, abre el menu)")
     parser.add_argument("--sin-pausa", action="store_true",
                         help="no detenerse entre acciones")
+    parser.add_argument("-p", "--presentacion", action="store_true",
+                        help="modo diapositiva: limpia pantalla, dibuja topologia y oculta comandos crudos")
+    parser.add_argument("-v", "--verbose", action="store_true",
+                        help="mostrar siempre los comandos '$ docker ...' y la salida cruda de tcpdump")
     args = parser.parse_args(argv)
+
+    global PRESENTATION, VERBOSE
+    PRESENTATION = bool(args.presentacion)
+    VERBOSE = bool(args.verbose)
 
     try:
         lab = Lab()

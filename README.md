@@ -342,6 +342,9 @@ docker exec router_nat cat /proc/net/nf_conntrack
 ```
 
 Muestra las traducciones activas: IP/puerto privados ↔ IP/puerto públicos.
+(Si el kernel tiene `CONFIG_NF_CONNTRACK_PROCFS` deshabilitado, el archivo no
+se expone dentro del contenedor; `demo_redes.py conntrack` lo detecta y muestra
+los contadores de `iptables -t nat` como prueba equivalente).
 
 ```bash
 python3 demo_redes.py conntrack
@@ -426,27 +429,51 @@ fuera del rango o ya ocupada (se puede demostrar en clase).
 
 ---
 
-## 7. `demo_redes.py`: la herramienta de la exposición
+## 7. `demo_redes.py` y modo visual para la exposición
 
 | Acción      | Qué hace                                                        |
 |-------------|-----------------------------------------------------------------|
 | `up`        | Construye y levanta el laboratorio; espera el DHCP              |
 | `status`    | Estado de los contenedores e IPs                                |
 | `dhcp`      | IP, ruta, concesiones y log del servidor                        |
-| `dora`      | Captura tcpdump del intercambio DORA completo                   |
+| `dora`      | Captura tcpdump del intercambio DORA y lo muestra en tabla      |
 | `nat`       | Reglas y contadores de SNAT y DNAT                              |
-| `traffic`   | Genera tráfico, lo captura y prueba la traducción               |
+| `traffic`   | Genera tráfico, captura y resume la traducción SNAT             |
 | `conntrack` | Tabla de conexiones NAT                                         |
 | `dnat`      | Entra desde la red externa al servidor interno                  |
 | `ping`      | Conectividad interna, externa e Internet                        |
+| `visual`    | Abre la topología SVG animada (DORA / SNAT / DNAT)              |
+| `dashboard` | Inicia el dashboard web en vivo en `http://127.0.0.1:9000`      |
 | `down`      | Apaga y limpia                                                  |
 | `all`       | Recorrido completo (up → … → ping)                              |
 
 ```bash
-python3 demo_redes.py            # menú
-python3 demo_redes.py dora       # una acción
+python3 demo_redes.py                   # menú interactivo
+python3 demo_redes.py --presentacion    # modo diapositiva con topología y resúmenes
+python3 demo_redes.py dora              # una acción con tabla DORA formateada
+python3 demo_redes.py visual            # abre la página SVG animada en el navegador
+python3 demo_redes.py dashboard         # abre el dashboard web en vivo (:9000)
 python3 demo_redes.py all --sin-pausa
 ```
+
+### 7.1 Tres modos visuales para la defensa
+
+1. **Modo presentación en terminal** (`python3 demo_redes.py --presentacion`):
+   limpia la pantalla entre pasos, dibuja la topología arriba resaltando el
+   camino activo (verde para DHCP, amarillo para SNAT, cian para DNAT),
+   convierte las capturas `tcpdump` en tablas legibles (con `tshark` o
+   fallback automático) y cierra cada acción con un cuadro *"Qué acabamos de
+   demostrar"*. Con `--verbose` se vuelven a ver los comandos crudos.
+2. **Página SVG animada** (`python3 demo_redes.py visual` o abrir
+   `web/demo/index.html`): topología interactiva sin backend. Con las teclas
+   `1` (DORA), `2` (SNAT), `3` (DNAT), `Espacio` (pausa), `N` (paso a paso) y
+   `R` (reiniciar) anima los paquetes recorriendo las dos subredes.
+3. **Dashboard web en vivo** (`python3 dashboard.py` o
+   `python3 demo_redes.py dashboard`): levanta `http://127.0.0.1:9000` con el
+   estado real de los 5 contenedores, la IP/gateway de `pc_oficina`, el lease
+   activo de `dnsmasq`, los contadores `MASQUERADE`/`DNAT` y botones que
+   ejecutan cada demostración transmitiendo la consola en vivo por SSE
+   (admite `--read-only` y `--port`).
 
 En Linux sin permisos de Docker, el script detecta y reintenta con `sudo`
 (puede pedir la contraseña una vez).
@@ -459,7 +486,9 @@ En Linux sin permisos de Docker, el script detecta y reintenta con `sudo`
 .
 ├── docker-compose.yml            # laboratorio principal (dnsmasq + NAT)
 ├── docker-compose.dhcp-py.yml    # implementación propia en una red real
-├── demo_redes.py                 # demo interactiva / guion de la exposición
+├── demo_redes.py                 # demo interactiva / modo presentación
+├── demo_tables.py                # tablas DORA y resúmenes SNAT/DNAT (tshark/tcpdump)
+├── dashboard.py                  # servidor web local con estado en vivo y SSE
 ├── docker/
 │   ├── Dockerfile                # imagen común (Alpine + herramientas)
 │   ├── dhcp/entrypoint.sh        # servidor dnsmasq
@@ -474,7 +503,9 @@ En Linux sin permisos de Docker, el script detecta y reintenta con `sudo`
 │   └── demo_dora.py
 └── web/
     ├── interno/index.html        # página del host privado
-    └── externo/index.html        # página del host público
+    ├── externo/index.html        # página del host público
+    ├── demo/index.html           # topología SVG animada (DORA / SNAT / DNAT)
+    └── dashboard/index.html      # interfaz del dashboard en vivo
 ```
 
 ---
