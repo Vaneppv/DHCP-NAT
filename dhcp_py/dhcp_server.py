@@ -416,12 +416,21 @@ class DHCPServer:
 
     def _send(self, reply: DHCPMessage) -> None:
         assert self.sock is not None
-        # Si el cliente no tiene IP (ciaddr 0.0.0.0) o pidio broadcast,
-        # la respuesta debe ir a 255.255.255.255 para que la reciba.
-        if reply.broadcast_flag or reply.ciaddr == "0.0.0.0":
+        # Eleccion del destino (RFC 2131, seccion 4.1):
+        #   - si el cliente pidio broadcast, la respuesta va a 255.255.255.255;
+        #   - si el cliente ya tiene IP (ciaddr, renovacion o INFORM), se
+        #     responde en unicast a esa IP;
+        #   - si recien se le asigna una (yiaddr, OFFER/ACK del DORA), se
+        #     responde en unicast a la IP ofrecida;
+        #   - si no hay ninguna IP conocida, no queda otra que broadcast.
+        if reply.broadcast_flag:
             destination = (self.args.broadcast, self.args.client_port)
-        else:
+        elif reply.ciaddr != "0.0.0.0":
+            destination = (reply.ciaddr, self.args.client_port)
+        elif reply.yiaddr != "0.0.0.0":
             destination = (reply.yiaddr, self.args.client_port)
+        else:
+            destination = (self.args.broadcast, self.args.client_port)
         data = reply.to_bytes()
         self.sock.sendto(data, destination)
         LOG.debug("Enviados %d bytes a %s", len(data), destination)
