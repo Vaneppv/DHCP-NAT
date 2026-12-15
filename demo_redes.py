@@ -11,7 +11,7 @@ Uso:
     python3 demo_redes.py --presentacion    # modo diapositiva con topologia
     python3 demo_redes.py dora              # ejecuta una accion concreta
     python3 demo_redes.py all               # recorrido completo de la demo
-    python3 demo_redes.py visual            # abre la topologia SVG animada
+    python3 demo_redes.py visual            # abre el visualizador LIVE (Docker)
     python3 demo_redes.py dashboard         # inicia el dashboard web en vivo
 
 Acciones:
@@ -24,7 +24,7 @@ Acciones:
     conntrack Ver la tabla de conexiones NAT del router
     dnat      Acceder a un servidor interno desde la red externa (port forwarding)
     ping      Probar conectividad interna, externa y a Internet
-    visual    Abrir la pagina SVG animada (topologia + DORA/SNAT/DNAT)
+    visual    Abrir el visualizador LIVE del laboratorio (via dashboard)
     dashboard Iniciar el dashboard en vivo en http://127.0.0.1:9000
     down      Apagar y limpiar el laboratorio
 
@@ -297,7 +297,7 @@ class Lab:
             return subprocess.CompletedProcess(cmd, 124, "", "timeout")
         if capture and result.stdout and not quiet:
             print(result.stdout.rstrip())
-        if capture and result.stderr and result.returncode != 0:
+        if capture and result.stderr and result.returncode != 0 and not quiet:
             print(result.stderr.rstrip(), file=sys.stderr)
         return result
 
@@ -732,25 +732,59 @@ def _open_url_or_path(target: str) -> None:
         pass
 
 
+def _dashboard_listening(host: str = "127.0.0.1", port: int = 9000) -> bool:
+    """Comprueba si el dashboard ya esta escuchando en el puerto local."""
+    import socket
+
+    try:
+        with socket.create_connection((host, port), timeout=0.3):
+            return True
+    except OSError:
+        return False
+
+
 def action_visual(_lab: Lab) -> None:
-    title("Topologia SVG animada (DORA / SNAT / DNAT)")
-    svg_page = ROOT_DIR / "web" / "demo" / "index.html"
-    if not svg_page.exists():
-        fail(f"No se encontro {svg_page}")
+    title("Visualizador LIVE del laboratorio (Docker en tiempo real)")
+    dashboard_script = ROOT_DIR / "dashboard.py"
+    if not dashboard_script.exists():
+        fail(f"No se encontro {dashboard_script}")
         return
-    url = svg_page.as_uri()
+
+    url = "http://127.0.0.1:9000/demo"
+    if _dashboard_listening():
+        explain(f"El dashboard ya esta corriendo. Abriendo:\n  {BOLD}{CYAN}{url}{RESET}")
+    else:
+        explain("""
+El visualizador ya no tiene modo simulacion: lee el estado real de Docker.
+Iniciando dashboard.py en segundo plano...
+""")
+        subprocess.Popen(
+            [sys.executable, str(dashboard_script), "--no-open"],
+            cwd=str(ROOT_DIR),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        for _ in range(30):
+            if _dashboard_listening():
+                break
+            time.sleep(0.2)
+
     explain(f"""
-Abriendo la pagina interactiva en el navegador:
+Abriendo:
   {BOLD}{CYAN}{url}{RESET}
 
-Atajos de teclado dentro de la pagina:
-  [1] Animar DHCP (DORA)
-  [2] Animar SNAT / MASQUERADE (salida a Internet)
-  [3] Animar DNAT / Port Forwarding (entrada al servidor interno)
-  [Espacio] Pausar / reanudar   |   [N] Paso a paso   |   [R] Reiniciar
+La pagina consulta /api/state cada 2 s y refleja el estado real.
+Atajos:
+  [1] Ejecutar DORA real (tcpdump)     [2] Ejecutar trafico SNAT real
+  [3] Ejecutar DNAT real               [Espacio] Pausar / reanudar refresco
+  [N] Refrescar ahora
 """)
-    _open_url_or_path(str(svg_page))
-    ok("Pagina abierta (si no se abrio sola, copia la ruta en Firefox).")
+    _open_url_or_path(url)
+    if _dashboard_listening():
+        ok("Visualizador abierto (si no se abrio solo, copia la URL en el navegador).")
+        explain("Para detener el dashboard: Ctrl+C en su terminal o 'pkill -f dashboard.py'.")
+    else:
+        warn("No se pudo confirmar el dashboard; ejecuta 'python3 dashboard.py'.")
 
 
 def action_dashboard(_lab: Lab) -> None:
@@ -769,6 +803,13 @@ permite lanzar las acciones con salida en vivo. Presiona Ctrl+C para salir.
 
 def action_down(lab: Lab) -> None:
     title("10. Apagando y limpiando el laboratorio")
+    # Los PCs extra son contenedores efímeros creados con `docker run`;
+    # hay que quitarlos antes de borrar las redes de Compose.
+    raw_ids = lab.output("ps", "-aq", "--filter", "label=dhcp-lab.extra=1").split()
+    extras = [cid for cid in raw_ids if re.fullmatch(r"[0-9a-f]{12,64}", cid)]
+    if extras:
+        lab.d("rm", "-f", *extras, quiet=True)
+        ok(f"{len(extras)} PC(s) extra eliminados.")
     lab.comp("down")
     ok("Contenedores y redes eliminados.")
 
@@ -798,7 +839,7 @@ MENU = [
     ("7", "conntrack", "NAT: tabla de conexiones"),
     ("8", "dnat", "DNAT: acceder a un servidor interno desde afuera"),
     ("9", "ping", "Probar conectividad"),
-    ("10", "visual", "Abrir pagina SVG animada en el navegador"),
+    ("10", "visual", "Abrir visualizador LIVE (estado real de Docker)"),
     ("11", "dashboard", "Iniciar dashboard web en vivo (puerto 9000)"),
     ("12", "down", "Apagar y limpiar"),
 ]

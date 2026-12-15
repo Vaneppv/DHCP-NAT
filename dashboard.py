@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import mimetypes
 import os
 import re
 import shutil
@@ -35,6 +36,7 @@ import demo_redes
 ROOT_DIR = Path(__file__).resolve().parent
 DASHBOARD_HTML = ROOT_DIR / "web" / "dashboard" / "index.html"
 DEMO_SVG_HTML = ROOT_DIR / "web" / "demo" / "index.html"
+DEMO_DIR = DEMO_SVG_HTML.parent
 
 ALLOWED_ACTIONS = {"up", "status", "dhcp", "dora", "nat", "traffic", "conntrack", "dnat", "ping"}
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
@@ -47,12 +49,101 @@ CONTAINERS = [
     ("servidor_externo", "Servidor de Internet :8000"),
 ]
 
+# PCs de oficina agregadas en caliente (contenedores efímeros).
+EXTRA_LABEL = "dhcp-lab.extra"
+EXTRA_PREFIX = "pc_extra_"
+EXTRA_MAC_PREFIX = "02:42:ac:11:20"
+MAX_EXTRA_PCS = 6
+
 
 class DashboardState:
     def __init__(self, lab: demo_redes.Lab, *, read_only: bool = False) -> None:
         self.lab = lab
         self.read_only = read_only
         self.action_lock = threading.Lock()
+        self.pc_lock = threading.Lock()
+
+    # -- PCs extra bajo demanda ---------------------------------------------
+
+    def _extra_lines(self) -> list[tuple[str, bool]]:
+        raw = self.lab.output(
+            "ps", "-a", "--filter", f"label={EXTRA_LABEL}=1",
+            "--format", "{{.Names}}\t{{.Status}}",
+        )
+        result: list[tuple[str, bool]] = []
+        for line in raw.splitlines():
+            if "\t" not in line:
+                continue
+            name, status = line.split("\t", 1)
+            result.append((name.strip(), status.strip().startswith("Up")))
+        return result
+
+    def _lan_network(self) -> str | None:
+        """Nombre real de la red de oficina (p. ej. dhcp-nat_red_oficina)."""
+        raw = self.lab.output("network", "ls", "--format", "{{.Name}}")
+        for name in raw.splitlines():
+            name = name.strip()
+            if name.endswith("red_oficina"):
+                return name
+        return None
+
+    def _extra_ips(self, name: str) -> list[str]:
+        raw = self.lab.output("exec", name, "ip", "-4", "-o", "addr", "show")
+        ips: list[str] = []
+        for line in raw.splitlines():
+            parts = line.split()
+            if len(parts) >= 4 and parts[1] != "lo":
+                ips.append(parts[3])
+        return ips
+
+    def add_pc(self) -> dict:
+        if self.read_only:
+            raise RuntimeError("El dashboard está en modo solo lectura (--read-only).")
+        with self.pc_lock:
+            existing = [name for name, _ in self._extra_lines()]
+            if len(existing) >= MAX_EXTRA_PCS:
+                raise RuntimeError(f"Máximo {MAX_EXTRA_PCS} PCs extra alcanzado.")
+            network = self._lan_network()
+            if not network:
+                raise RuntimeError("No se encontró la red red_oficina. ¿Está levantado el laboratorio?")
+            used: set[int] = set()
+            for name in existing:
+                try:
+                    used.add(int(name.rsplit("_", 1)[1]))
+                except (IndexError, ValueError):
+                    pass
+            slot = next(n for n in range(1, MAX_EXTRA_PCS + 1) if n not in used)
+            name = f"{EXTRA_PREFIX}{slot}"
+            mac = f"{EXTRA_MAC_PREFIX}:{slot:02x}"
+            result = self.lab.d(
+                "run", "-d", "--name", name,
+                "--label", f"{EXTRA_LABEL}=1",
+                "--label", f"{EXTRA_LABEL}.slot={slot}",
+                "--mac-address", mac,
+                "--cap-add", "NET_ADMIN",
+                "--cap-add", "NET_RAW",
+                "--network", network,
+                "-v", f"{ROOT_DIR / 'docker' / 'pc'}:/opt/pc:ro",
+                "-v", f"{ROOT_DIR / 'web' / 'interno'}:/srv:ro",
+                "redes-lab:latest",
+                "sh", "/opt/pc/entrypoint.sh",
+                capture=True, quiet=True, timeout=60,
+            )
+            if result.returncode != 0:
+                detail = (result.stderr or result.stdout or "docker run falló").strip()
+                raise RuntimeError(detail)
+            return {"name": name, "mac": mac, "slot": slot, "network": network}
+
+    def remove_pc(self, name: str) -> None:
+        if self.read_only:
+            raise RuntimeError("El dashboard está en modo solo lectura (--read-only).")
+        if not name.startswith(EXTRA_PREFIX):
+            raise RuntimeError(f"Nombre de PC extra inválido: {name}")
+        with self.pc_lock:
+            result = self.lab.d("rm", "-f", name, capture=True, quiet=True, timeout=30)
+            if result.returncode != 0:
+                detail = (result.stderr or result.stdout or "docker rm falló").strip()
+                raise RuntimeError(detail)
 
     def _rule_counter(self, chain: str, target: str) -> tuple[int, int]:
         raw = self.lab.output("exec", "router_nat", "iptables", "-t", "nat", "-L", chain, "-v", "-n", "-x")
@@ -88,6 +179,30 @@ class DashboardState:
                 "ips": "\n".join(ips_lines),
             })
 
+        extras = []
+        for name, running in self._extra_lines():
+            ips = self._extra_ips(name) if running else []
+            try:
+                slot = int(name.rsplit("_", 1)[1])
+            except (IndexError, ValueError):
+                slot = 0
+            extras.append({
+                "name": name,
+                "slot": slot,
+                "mac": f"{EXTRA_MAC_PREFIX}:{slot:02x}" if slot else "",
+                "running": running,
+                "ip": ips[0] if ips else "",
+                "ips": "\n".join(f"eth0: {ip}" for ip in ips),
+            })
+            if running:
+                running_count += 1
+            containers_info.append({
+                "name": name,
+                "role": "PC de oficina extra (DHCP)",
+                "running": running,
+                "ips": "\n".join(f"eth0: {ip}" for ip in ips),
+            })
+
         if self.lab.is_running("pc_oficina"):
             routes = self.lab.output("exec", "pc_oficina", "ip", "route")
             for line in routes.splitlines():
@@ -98,16 +213,23 @@ class DashboardState:
         lease = {"expiry": "", "mac": "", "ip": "", "host": ""}
         if self.lab.is_running("dhcp_server"):
             raw_leases = self.lab.output("exec", "dhcp_server", "cat", "/tmp/dnsmasq.leases")
+            leases = []
             for line in raw_leases.splitlines():
                 parts = line.split()
                 if len(parts) >= 4:
-                    lease = {
+                    leases.append({
                         "expiry": parts[0],
                         "mac": parts[1],
                         "ip": parts[2],
                         "host": parts[3],
-                    }
-                    break
+                    })
+            if leases:
+                # El panel muestra el lease del PC principal, no el de un extra.
+                lease = next(
+                    (item for item in leases
+                     if item["mac"].lower() == "02:42:ac:11:00:50" or item["host"] == "pc-oficina"),
+                    leases[0],
+                )
 
         masq_pkts, masq_bytes = (0, 0)
         dnat_pkts, dnat_bytes = (0, 0)
@@ -135,9 +257,11 @@ class DashboardState:
         return {
             "timestamp": time.strftime("%H:%M:%S"),
             "read_only": self.read_only,
-            "all_running": running_count == len(CONTAINERS),
+            "all_running": bool(containers_info) and running_count == len(containers_info),
             "running_count": running_count,
+            "total_containers": len(containers_info),
             "containers": containers_info,
+            "extras": extras,
             "pc_ip": pc_ip,
             "pc_gateway": pc_gw,
             "lease": lease,
@@ -163,7 +287,10 @@ def make_handler(state: DashboardState):
             self.send_header("Content-Length", str(len(content)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(content)
+            try:
+                self.wfile.write(content)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
 
         def do_GET(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
@@ -177,6 +304,10 @@ def make_handler(state: DashboardState):
                 self._send_bytes(DEMO_SVG_HTML.read_bytes(), "text/html; charset=utf-8")
                 return
 
+            if path.startswith("/demo/"):
+                self._serve_demo_asset(path[len("/demo/"):])
+                return
+
             if path == "/api/state":
                 payload = json.dumps(state.snapshot(), ensure_ascii=False).encode("utf-8")
                 self._send_bytes(payload, "application/json; charset=utf-8")
@@ -188,10 +319,65 @@ def make_handler(state: DashboardState):
 
             self._send_bytes(b"No encontrado", "text/plain; charset=utf-8", status=HTTPStatus.NOT_FOUND)
 
+        def _send_json(self, obj: dict, status: int = 200) -> None:
+            payload = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self._send_bytes(payload, "application/json; charset=utf-8", status=status)
+
+        def do_POST(self) -> None:
+            parsed = urllib.parse.urlparse(self.path)
+            if parsed.path != "/api/pcs":
+                self._send_json({"ok": False, "error": "No encontrado"}, status=HTTPStatus.NOT_FOUND)
+                return
+            try:
+                extra = state.add_pc()
+            except Exception as exc:  # noqa: BLE001 - se informa al cliente
+                self._send_json({"ok": False, "error": str(exc)}, status=HTTPStatus.CONFLICT)
+                return
+            self._send_json({"ok": True, **extra}, status=HTTPStatus.CREATED)
+
+        def do_DELETE(self) -> None:
+            parsed = urllib.parse.urlparse(self.path)
+            prefix = "/api/pcs/"
+            if not parsed.path.startswith(prefix):
+                self._send_json({"ok": False, "error": "No encontrado"}, status=HTTPStatus.NOT_FOUND)
+                return
+            name = urllib.parse.unquote(parsed.path[len(prefix):])
+            try:
+                state.remove_pc(name)
+            except Exception as exc:  # noqa: BLE001 - se informa al cliente
+                self._send_json({"ok": False, "error": str(exc)}, status=HTTPStatus.CONFLICT)
+                return
+            self._send_json({"ok": True, "name": name})
+
+        def _serve_demo_asset(self, rel: str) -> None:
+            """Sirve los assets estáticos de /demo (CSS, JS y módulos)."""
+            target = (DEMO_DIR / rel).resolve()
+            try:
+                target.relative_to(DEMO_DIR.resolve())
+            except ValueError:
+                self._send_bytes(b"No encontrado", "text/plain; charset=utf-8", status=HTTPStatus.NOT_FOUND)
+                return
+            if not target.is_file():
+                self._send_bytes(b"No encontrado", "text/plain; charset=utf-8", status=HTTPStatus.NOT_FOUND)
+                return
+            suffix = target.suffix.lower()
+            if suffix in (".html", ".htm"):
+                content_type = "text/html; charset=utf-8"
+            elif suffix == ".css":
+                content_type = "text/css; charset=utf-8"
+            elif suffix in (".js", ".mjs"):
+                content_type = "text/javascript; charset=utf-8"
+            else:
+                content_type = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+            self._send_bytes(target.read_bytes(), content_type)
+
         def _sse_send(self, obj: dict) -> None:
             data = json.dumps(obj, ensure_ascii=False)
-            self.wfile.write(f"data: {data}\n\n".encode("utf-8"))
-            self.wfile.flush()
+            try:
+                self.wfile.write(f"data: {data}\n\n".encode("utf-8"))
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                pass
 
         def _handle_sse_run(self, query: str) -> None:
             params = urllib.parse.parse_qs(query)
@@ -286,7 +472,7 @@ def main(argv: list[str] | None = None) -> int:
     print()
     print("=" * 74)
     print(f" Dashboard en vivo iniciado en: {url}")
-    print(f" Topologia SVG animada en     : {url}demo")
+    print(f" Visualizador LIVE (Docker)  : {url}demo")
     print(" Presiona Ctrl+C para detener el servidor.")
     print("=" * 74)
 

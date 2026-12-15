@@ -3,538 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cisco Packet Tracer · DHCP &amp; NAT Simulation Mode</title>
-  <style>
-    :root {
-      --cpt-canvas: #f3f5f8;
-      --cpt-panel: #e2e8f0;
-      --cpt-window-bg: #ffffff;
-      --cpt-titlebar: #1e3a5f;
-      --cpt-titlebar-active: #0f2942;
-      --cpt-border: #cbd5e1;
-      --cpt-border-strong: #94a3b8;
-      --cpt-text: #0f172a;
-      --cpt-muted: #475569;
-      --cpt-blue: #0284c7;
-      --cpt-green: #16a34a;
-      --cpt-amber: #d97706;
-      --cpt-red: #dc2626;
-      --font-sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      --font-mono: 'Consolas', 'JetBrains Mono', 'Courier New', monospace;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--cpt-canvas);
-      color: var(--cpt-text);
-      height: 100dvh;
-      overflow: hidden;
-      user-select: none;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    .player-app {
-      display: flex;
-      flex-direction: column;
-      height: 100dvh;
-    }
-
-    /* ========================================================================
-       Barra Superior estilo Cisco Packet Tracer
-       ======================================================================== */
-    .cpt-menubar {
-      min-height: 46px;
-      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
-      border-bottom: 1px solid var(--cpt-border-strong);
-      padding: 4px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      z-index: 20;
-      flex-wrap: wrap;
-    }
-
-    .menubar-left,
-    .menubar-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .cpt-app-title {
-      font-weight: 700;
-      font-size: 0.85rem;
-      color: #1e3a5f;
-    }
-
-    .cpt-tag {
-      background: #dbeafe;
-      color: #1e40af;
-      border: 1px solid #93c5fd;
-      padding: 2px 8px;
-      border-radius: 4px;
-      font-size: 0.75rem;
-      font-weight: 700;
-    }
-
-    .cpt-timer {
-      font-family: var(--font-mono);
-      font-weight: 700;
-      font-size: 0.82rem;
-      background: #1e3a5f;
-      color: #ffffff;
-      padding: 2px 9px;
-      border-radius: 4px;
-    }
-
-    .menubar-transfer {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: #ffffff;
-      border: 1px solid var(--cpt-border-strong);
-      padding: 4px 10px;
-      border-radius: 5px;
-      font-size: 0.78rem;
-    }
-
-    .transfer-label {
-      color: var(--cpt-muted);
-      font-weight: 600;
-    }
-
-    .transfer-bar-track {
-      width: 130px;
-      height: 9px;
-      background: #e2e8f0;
-      border: 1px solid #cbd5e1;
-      border-radius: 3px;
-      overflow: hidden;
-    }
-
-    .transfer-bar-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #0284c7, #16a34a);
-      transition: width 0.25s ease;
-    }
-
-    .gbps-badge {
-      background: #dcfce7;
-      color: #166534;
-      border: 1px solid #86efac;
-      padding: 1px 7px;
-      border-radius: 4px;
-      font-weight: 700;
-      font-size: 0.74rem;
-    }
-
-    .btn-cpt-tool,
-    .btn-cpt-primary,
-    .btn-cpt-mini {
-      cursor: pointer;
-      font-family: var(--font-sans);
-      font-size: 0.76rem;
-      font-weight: 600;
-      padding: 5px 10px;
-      border-radius: 4px;
-      border: 1px solid var(--cpt-border-strong);
-      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
-      color: var(--cpt-text);
-      box-shadow: 0 1px 1px rgba(15, 23, 42, 0.06);
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .btn-cpt-tool:hover,
-    .btn-cpt-mini:hover {
-      background: #e2e8f0;
-      border-color: #64748b;
-    }
-
-    .btn-cpt-primary {
-      background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
-      color: #ffffff;
-      border-color: #0369a1;
-    }
-
-    .btn-cpt-primary:hover {
-      background: #075985;
-    }
-
-    /* ========================================================================
-       Lienzo Lógico Principal (Workspace)
-       ======================================================================== */
-    .workspace-viewport {
-      flex: 1;
-      position: relative;
-      overflow: hidden;
-      background: var(--cpt-canvas);
-    }
-
-    .arena-svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    .status-toast {
-      position: absolute;
-      top: 10px;
-      left: 12px;
-      max-width: 680px;
-      background: rgba(255, 255, 255, 0.95);
-      border: 1px solid var(--cpt-border-strong);
-      border-left: 4px solid var(--cpt-blue);
-      padding: 7px 12px;
-      border-radius: 4px;
-      font-size: 0.78rem;
-      color: var(--cpt-text);
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
-      z-index: 12;
-    }
-
-    .cable-line {
-      fill: none;
-      stroke: #1e293b;
-      stroke-width: 2.3px;
-      stroke-linecap: round;
-      transition: stroke 0.2s ease, stroke-width 0.2s ease;
-    }
-
-    .cable-line.active-path {
-      stroke: #0284c7;
-      stroke-width: 3.6px;
-    }
-
-    .cable-line.active-snat {
-      stroke: #d97706;
-      stroke-width: 3.6px;
-    }
-
-    .cable-line.active-dnat {
-      stroke: #16a34a;
-      stroke-width: 3.6px;
-    }
-
-    .device-node {
-      cursor: pointer;
-    }
-
-    /* ========================================================================
-       Dock Inferior Izquierdo estilo Cisco Packet Tracer
-       ======================================================================== */
-    .cpt-bottom-dock {
-      position: absolute;
-      left: 12px;
-      bottom: 12px;
-      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
-      border: 1px solid var(--cpt-border-strong);
-      border-radius: 6px;
-      padding: 7px 10px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
-      z-index: 15;
-      max-width: calc(100vw - 24px);
-      overflow-x: auto;
-    }
-
-    .dock-tools {
-      display: flex;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    .dock-btn {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      min-width: 82px;
-      height: 54px;
-      padding: 4px 8px;
-      background: #ffffff;
-      border: 1px solid var(--cpt-border-strong);
-      border-radius: 4px;
-      color: var(--cpt-text);
-      font-size: 0.69rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .dock-btn:hover {
-      background: #f1f5f9;
-    }
-
-    .dock-btn.active {
-      background: #dbeafe;
-      border-color: #0284c7;
-      color: #0369a1;
-      box-shadow: inset 0 0 0 1px #0284c7;
-    }
-
-    .dock-divider {
-      width: 1px;
-      height: 44px;
-      background: var(--cpt-border-strong);
-      flex-shrink: 0;
-    }
-
-    .dock-devices {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      flex-shrink: 0;
-    }
-
-    .dock-caption {
-      font-size: 0.65rem;
-      font-weight: 700;
-      color: var(--cpt-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .dock-device-items {
-      display: flex;
-      gap: 6px;
-    }
-
-    .tray-sw-icon {
-      background: #1e3a5f;
-      color: #ffffff;
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 3px;
-      border-bottom: 2px solid #0f172a;
-    }
-
-    /* ========================================================================
-       Ventanas Flotantes estilo Packet Tracer (Simulation Panel & Inspector)
-       ======================================================================== */
-    .cpt-window {
-      position: absolute;
-      width: 455px;
-      background: var(--cpt-window-bg);
-      border: 1px solid #334155;
-      border-radius: 6px;
-      box-shadow: 0 16px 38px rgba(15, 23, 42, 0.26);
-      display: flex;
-      flex-direction: column;
-      z-index: 30;
-      overflow: hidden;
-    }
-
-    .cpt-window-titlebar {
-      background: linear-gradient(180deg, #2b4c7e 0%, #1e3a5f 100%);
-      color: #ffffff;
-      padding: 6px 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.78rem;
-      cursor: move;
-    }
-
-    .window-title-left {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-weight: 700;
-    }
-
-    .window-title-actions {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .win-switch-tab {
-      background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      color: #e2e8f0;
-      padding: 3px 8px;
-      border-radius: 3px;
-      font-size: 0.71rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .win-switch-tab.active {
-      background: #ffffff;
-      color: #0f2942;
-      border-color: #ffffff;
-    }
-
-    .win-close-btn {
-      background: #dc2626;
-      border: 1px solid #b91c1c;
-      color: #ffffff;
-      width: 22px;
-      height: 22px;
-      border-radius: 3px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      cursor: pointer;
-      margin-left: 4px;
-    }
-
-    .cpt-window-subheader {
-      background: #f1f5f9;
-      border-bottom: 1px solid var(--cpt-border);
-      padding: 5px 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.72rem;
-      color: var(--cpt-muted);
-    }
-
-    .device-status-pill {
-      font-weight: 700;
-      color: #1e3a5f;
-    }
-
-    .sim-window-body {
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      max-height: calc(100dvh - 180px);
-      overflow-y: auto;
-    }
-
-    .event-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      list-style: none;
-    }
-
-    .event-row {
-      border: 1px solid var(--cpt-border);
-      background: #f8fafc;
-      border-radius: 5px;
-      padding: 7px 9px;
-      cursor: pointer;
-      transition: border-color 0.15s ease, background 0.15s ease;
-    }
-
-    .event-row:hover {
-      border-color: var(--cpt-border-strong);
-      background: #f1f5f9;
-    }
-
-    .event-row.current {
-      background: #f0f9ff;
-      border-color: var(--cpt-blue);
-      border-left: 4px solid var(--cpt-blue);
-    }
-
-    .event-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: #0f2942;
-      margin-bottom: 3px;
-    }
-
-    .event-pkt {
-      font-family: var(--font-mono);
-      font-size: 0.73rem;
-      background: #0f172a;
-      color: #e2e8f0;
-      padding: 4px 7px;
-      border-radius: 4px;
-      margin-bottom: 4px;
-    }
-
-    .event-desc {
-      font-size: 0.75rem;
-      color: var(--cpt-muted);
-      line-height: 1.4;
-    }
-
-    .osi-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.73rem;
-      background: #ffffff;
-    }
-
-    .osi-table th,
-    .osi-table td {
-      border: 1px solid var(--cpt-border);
-      padding: 4px 7px;
-      text-align: left;
-    }
-
-    .osi-table th {
-      background: #e2e8f0;
-      color: #1e3a5f;
-      font-weight: 700;
-    }
-
-    .osi-table code {
-      font-family: var(--font-mono);
-      font-size: 0.73rem;
-      color: #0369a1;
-      font-weight: 700;
-    }
-  </style>
+  <title>DHCP &amp; NAT · Visualizador Docker en vivo</title>
+  <link rel="stylesheet" href="/demo/styles.css" />
 </head>
 <body>
   <div class="player-app">
-    <!-- Barra Superior Minimalista estilo Cisco Packet Tracer -->
+    <!-- Barra Superior estilo Cisco Packet Tracer -->
     <header class="cpt-menubar">
       <div class="menubar-left">
-        <span class="cpt-app-title">Cisco Packet Tracer · Logical Workspace</span>
-        <span id="hud-scenario-tag" class="cpt-tag">Simulation Mode · DHCP (DORA)</span>
-        <span id="hud-step-timer" class="cpt-timer">Paso 1 / 4</span>
+        <span class="cpt-app-title">DHCP + NAT · Docker Live View</span>
+        <span id="hud-scenario-tag" class="cpt-tag">LIVE · esperando datos</span>
+        <span id="hud-step-timer" class="cpt-timer">—</span>
       </div>
 
       <div class="menubar-transfer">
-        <span class="transfer-label">Progreso PDU:</span>
+        <span class="transfer-label">Contenedores:</span>
         <div class="transfer-bar-track">
-          <div id="hud-progress-fill" class="transfer-bar-fill" style="width: 25%"></div>
+          <div id="hud-progress-fill" class="transfer-bar-fill" style="width: 0%"></div>
         </div>
-        <strong id="hud-progress-pct">25%</strong>
-        <span id="hud-proto-pill" class="gbps-badge">UDP 67/68</span>
+        <strong id="hud-progress-pct">0/5</strong>
+        <span id="hud-proto-pill" class="gbps-badge">sin conexión</span>
+        <span id="activity-pill" class="gbps-badge" style="background:#e0f2fe;color:#075985;border-color:#bae6fd">idle</span>
       </div>
 
       <div class="menubar-right">
-        <button class="btn-cpt-tool" onclick="toggleInspectorWindow()">
-          🖧 Panel PDU / Inspector
+        <button id="btn-live" class="btn-cpt-tool hidden" data-action="toggle-live"
+                title="Muestra u oculta el panel de estado de Docker">
+          <span class="live-dot"></span> Estado real (LIVE)
         </button>
-        <button class="btn-cpt-tool" onclick="toggleCliWindow()">
-          &gt;_ Consola / Comandos
+        <button class="btn-cpt-tool" data-action="toggle-inspector">
+          🖧 Inspector
+        </button>
+        <button class="btn-cpt-tool" data-action="toggle-cli">
+          &gt;_ Consola
         </button>
       </div>
     </header>
 
-    <!-- Lienzo Lógico Principal (Fondo claro con grilla CPT) -->
+    <!-- Lienzo Lógico Principal -->
     <main id="workspace-viewport" class="workspace-viewport">
       <div id="status-toast" class="status-toast">
-        <strong>Simulation Mode:</strong> usá las teclas <code>1</code> (DHCP DORA), <code>2</code> (SNAT / MASQUERADE), <code>3</code> (DNAT :8080) o hacé clic en cualquier equipo para inspeccionar su configuración.
+        <strong>Conectando:</strong> leyendo el estado real del laboratorio desde el dashboard…
       </div>
 
       <svg id="arena-svg" class="arena-svg" viewBox="0 0 1120 620" xmlns="http://www.w3.org/2000/svg">
@@ -547,7 +56,6 @@
           </filter>
         </defs>
 
-        <!-- Fondo cuadriculado Packet Tracer -->
         <rect x="0" y="0" width="1120" height="620" fill="url(#cpt-grid)" />
 
         <!-- Sector 1: red_oficina 192.168.10.0/24 -->
@@ -576,9 +84,8 @@
           </text>
         </g>
 
-        <!-- ==================== CABLES Y LEDS ESTILO CPT ==================== -->
+        <!-- Cables y LEDs -->
         <g id="links-layer">
-          <!-- dhcp_server (140,175) <-> sw_lan (330,295) -->
           <line id="cable-dhcp" class="cable-line" x1="184" y1="175" x2="284" y2="285" />
           <circle cx="195" cy="187" r="4" fill="#16a34a" stroke="#ffffff" stroke-width="1" />
           <circle cx="273" cy="273" r="4" fill="#16a34a" stroke="#ffffff" stroke-width="1" />
@@ -587,7 +94,6 @@
             <text y="3" text-anchor="middle" fill="#334155" font-size="8.5" font-family="Consolas, monospace" font-weight="700">eth0–Fa0/1</text>
           </g>
 
-          <!-- pc_oficina (140,305) <-> sw_lan (330,295) -->
           <line id="cable-pc" class="cable-line" x1="172" y1="305" x2="282" y2="295" />
           <circle cx="185" cy="304" r="4" fill="#16a34a" stroke="#ffffff" stroke-width="1" />
           <circle cx="270" cy="296" r="4" fill="#16a34a" stroke="#ffffff" stroke-width="1" />
@@ -596,7 +102,6 @@
             <text y="3" text-anchor="middle" fill="#334155" font-size="8.5" font-family="Consolas, monospace" font-weight="700">eth0–Fa0/2</text>
           </g>
 
-          <!-- nodo_red (140,440) <-> sw_lan (330,295) -->
           <line id="cable-nodo" class="cable-line" x1="172" y1="440" x2="284" y2="307" />
           <circle cx="183" cy="427" r="4" fill="#16a34a" stroke="#ffffff" stroke-width="1" />
           <circle cx="273" cy="320" r="4" fill="#16a34a" stroke="#ffffff" stroke-width="1" />
@@ -605,7 +110,6 @@
             <text y="3" text-anchor="middle" fill="#334155" font-size="8.5" font-family="Consolas, monospace" font-weight="700">eth0–Fa0/3</text>
           </g>
 
-          <!-- sw_lan (330,295) <-> router_nat (590,295) -->
           <line id="cable-router-lan" class="cable-line" x1="378" y1="295" x2="546" y2="295" />
           <circle cx="392" cy="295" r="4" fill="#16a34a" stroke="#ffffff" stroke-width="1" />
           <circle cx="532" cy="295" r="4" fill="#16a34a" stroke="#ffffff" stroke-width="1" />
@@ -614,7 +118,6 @@
             <text y="3" text-anchor="middle" fill="#334155" font-size="8.5" font-family="Consolas, monospace" font-weight="700">Gi0/1–eth0 (.254)</text>
           </g>
 
-          <!-- router_nat (590,295) <-> servidor_externo (880,295) -->
           <line id="cable-router-wan" class="cable-line" x1="634" y1="295" x2="832" y2="295" />
           <circle cx="648" cy="295" r="4" fill="#16a34a" stroke="#ffffff" stroke-width="1" />
           <circle cx="818" cy="295" r="4" fill="#16a34a" stroke="#ffffff" stroke-width="1" />
@@ -624,24 +127,26 @@
           </g>
         </g>
 
-        <!-- ==================== EQUIPOS ESTILO PACKET TRACER ==================== -->
+        <!-- Equipos (estado real de los contenedores) -->
         <g id="devices-layer">
-          <!-- Servidor DHCP (Server-PT) -->
-          <g class="device-node" transform="translate(140, 175)" filter="url(#drop-shadow)" onclick="inspectDevice('dhcp_server')">
+          <!-- dhcp_server -->
+          <g id="dev-dhcp_server" class="device-node" data-device="dhcp_server"
+             transform="translate(140, 175)" filter="url(#drop-shadow)">
             <rect id="sel-dhcp_server" class="hidden" x="-52" y="-36" width="104" height="72" rx="7" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-dasharray="4 3" />
             <rect x="-42" y="-28" width="84" height="54" rx="4" fill="#334155" stroke="#0f172a" stroke-width="1.5" />
             <rect x="-36" y="-21" width="72" height="11" rx="2" fill="#1e293b" />
             <rect x="-36" y="-6" width="72" height="11" rx="2" fill="#1e293b" />
             <rect x="-36" y="9" width="72" height="11" rx="2" fill="#1e293b" />
-            <circle cx="26" cy="-15.5" r="2.5" fill="#16a34a" />
-            <circle cx="26" cy="-0.5" r="2.5" fill="#16a34a" />
-            <circle cx="26" cy="14.5" r="2.5" fill="#38bdf8" />
+            <circle class="dev-led" cx="26" cy="-15.5" r="2.5" fill="#16a34a" />
+            <circle class="dev-led" cx="26" cy="-0.5" r="2.5" fill="#16a34a" />
+            <circle class="dev-led" cx="26" cy="14.5" r="2.5" fill="#38bdf8" />
             <text y="40" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">dhcp_server</text>
-            <text y="53" text-anchor="middle" fill="#475569" font-size="9.5" font-family="Consolas, monospace">192.168.10.2 (dnsmasq)</text>
+            <text id="svg-dhcp-ip" y="53" text-anchor="middle" fill="#475569" font-size="9.5" font-family="Consolas, monospace">192.168.10.2 (dnsmasq)</text>
           </g>
 
-          <!-- Cliente DHCP + Web interno (PC-PT) -->
-          <g class="device-node" transform="translate(140, 305)" filter="url(#drop-shadow)" onclick="inspectDevice('pc_oficina')">
+          <!-- pc_oficina -->
+          <g id="dev-pc_oficina" class="device-node" data-device="pc_oficina"
+             transform="translate(140, 305)" filter="url(#drop-shadow)">
             <rect id="sel-pc_oficina" class="hidden" x="-44" y="-34" width="88" height="68" rx="7" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-dasharray="4 3" />
             <rect x="-30" y="-26" width="60" height="40" rx="3" fill="#cbd5e1" stroke="#334155" stroke-width="1.5" />
             <rect x="-25" y="-21" width="50" height="30" rx="1.5" fill="#0f172a" />
@@ -649,11 +154,12 @@
             <rect x="-10" y="14" width="20" height="6" fill="#64748b" />
             <rect x="-22" y="20" width="44" height="5" rx="2" fill="#475569" />
             <text y="38" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">pc_oficina</text>
-            <text id="svg-pc-ip" y="51" text-anchor="middle" fill="#16a34a" font-size="9.8" font-family="Consolas, monospace" font-weight="700">192.168.10.50/24 (DHCP)</text>
+            <text id="svg-pc-ip" y="51" text-anchor="middle" fill="#16a34a" font-size="9.8" font-family="Consolas, monospace" font-weight="700">sin concesión</text>
           </g>
 
-          <!-- Host fijo LAN (PC-PT) -->
-          <g class="device-node" transform="translate(140, 440)" filter="url(#drop-shadow)" onclick="inspectDevice('nodo_red')">
+          <!-- nodo_red -->
+          <g id="dev-nodo_red" class="device-node" data-device="nodo_red"
+             transform="translate(140, 440)" filter="url(#drop-shadow)">
             <rect id="sel-nodo_red" class="hidden" x="-44" y="-34" width="88" height="68" rx="7" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-dasharray="4 3" />
             <rect x="-28" y="-26" width="56" height="38" rx="3" fill="#cbd5e1" stroke="#334155" stroke-width="1.5" />
             <rect x="-23" y="-21" width="46" height="28" rx="1.5" fill="#0f172a" />
@@ -663,8 +169,9 @@
             <text y="49" text-anchor="middle" fill="#475569" font-size="9.5" font-family="Consolas, monospace">192.168.10.3 (fija)</text>
           </g>
 
-          <!-- Switch LAN Bridge Docker (Cisco 2960-24TT idéntico a ExposiciónGamificada) -->
-          <g class="device-node" transform="translate(330, 295)" filter="url(#drop-shadow)" onclick="inspectDevice('sw_lan')">
+          <!-- sw_lan (bridge Docker, no es contenedor) -->
+          <g id="dev-sw_lan" class="device-node" data-device="sw_lan"
+             transform="translate(330, 295)" filter="url(#drop-shadow)">
             <rect id="sel-sw_lan" class="hidden" x="-54" y="-28" width="108" height="56" rx="7" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-dasharray="4 3" />
             <rect x="-48" y="-22" width="96" height="44" rx="4" fill="#1e3a5f" stroke="#0f172a" stroke-width="1.5" />
             <rect x="-44" y="-17" width="88" height="14" rx="2" fill="#2b4c7e" />
@@ -679,13 +186,13 @@
             <text y="48" text-anchor="middle" fill="#475569" font-size="9.5">2960-24TT (Bridge LAN)</text>
           </g>
 
-          <!-- Router NAT (Icono circular clásico de Router Cisco en Packet Tracer, en la frontera LAN/WAN) -->
-          <g class="device-node" transform="translate(590, 295)" filter="url(#drop-shadow)" onclick="inspectDevice('router_nat')">
+          <!-- router_nat -->
+          <g id="dev-router_nat" class="device-node" data-device="router_nat"
+             transform="translate(590, 295)" filter="url(#drop-shadow)">
             <rect id="sel-router_nat" class="hidden" x="-52" y="-44" width="104" height="88" rx="9" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-dasharray="4 3" />
             <ellipse cx="0" cy="6" rx="42" ry="26" fill="#0f2942" stroke="#0f172a" stroke-width="1.5" />
             <ellipse cx="0" cy="-4" rx="42" ry="25" fill="#1e3a5f" stroke="#0f172a" stroke-width="1.5" />
             <ellipse cx="0" cy="-4" rx="35" ry="19" fill="#2b4c7e" />
-            <!-- 4 flechas de Router Cisco -->
             <path d="M -22 -4 L -7 -4 M -11 -8 L -7 -4 L -11 0" stroke="#ffffff" stroke-width="1.8" fill="none" />
             <path d="M 22 -4 L 7 -4 M 11 -8 L 7 -4 L 11 0" stroke="#ffffff" stroke-width="1.8" fill="none" />
             <path d="M 0 -17 L 0 -8 M -4 -14 L 0 -17 L 4 -14" stroke="#ffffff" stroke-width="1.8" fill="none" />
@@ -695,34 +202,35 @@
             <text y="71" text-anchor="middle" fill="#d97706" font-size="9" font-family="Consolas, monospace" font-weight="700">MASQUERADE · DNAT :8080</text>
           </g>
 
-          <!-- Servidor Externo / Internet (Server-PT) -->
-          <g class="device-node" transform="translate(880, 295)" filter="url(#drop-shadow)" onclick="inspectDevice('servidor_externo')">
+          <!-- servidor_externo -->
+          <g id="dev-servidor_externo" class="device-node" data-device="servidor_externo"
+             transform="translate(880, 295)" filter="url(#drop-shadow)">
             <rect id="sel-servidor_externo" class="hidden" x="-52" y="-36" width="104" height="72" rx="7" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-dasharray="4 3" />
             <rect x="-42" y="-28" width="84" height="54" rx="4" fill="#334155" stroke="#0f172a" stroke-width="1.5" />
             <rect x="-36" y="-21" width="72" height="11" rx="2" fill="#1e293b" />
             <rect x="-36" y="-6" width="72" height="11" rx="2" fill="#1e293b" />
             <rect x="-36" y="9" width="72" height="11" rx="2" fill="#1e293b" />
-            <circle cx="26" cy="-15.5" r="2.5" fill="#16a34a" />
-            <circle cx="26" cy="-0.5" r="2.5" fill="#f59e0b" />
-            <circle cx="26" cy="14.5" r="2.5" fill="#16a34a" />
+            <circle class="dev-led" cx="26" cy="-15.5" r="2.5" fill="#16a34a" />
+            <circle class="dev-led" cx="26" cy="-0.5" r="2.5" fill="#f59e0b" />
+            <circle class="dev-led" cx="26" cy="14.5" r="2.5" fill="#16a34a" />
             <text y="40" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">servidor_externo</text>
             <text y="53" text-anchor="middle" fill="#475569" font-size="9.5" font-family="Consolas, monospace">10.99.0.2 · HTTP :8000</text>
           </g>
         </g>
 
-        <!-- ==================== SOBRE PDU ANIMADO ESTILO PACKET TRACER ==================== -->
-        <g id="pdu-packet" transform="translate(140, 305)" pointer-events="none">
-          <!-- Sobre de correo amarillo/azul estilo PDU de CPT + etiqueta arriba -->
+        <!-- Equipos extra agregados en caliente -->
+        <g id="extras-layer"></g>
+
+        <!-- Sobre PDU animado: recorre los enlaces según la actividad real -->
+        <g id="pdu-packet" class="hidden" transform="translate(140, 305)" pointer-events="none">
           <g filter="url(#drop-shadow)">
-            <rect id="pdu-tag-bg" x="-92" y="-44" width="184" height="22" rx="4" fill="#1e3a5f" stroke="#ffffff" stroke-width="1" />
+            <rect id="pdu-tag-bg" x="-108" y="-44" width="216" height="22" rx="4" fill="#1e3a5f" stroke="#ffffff" stroke-width="1" />
             <text id="pdu-tag-title" x="0" y="-29" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700" font-family="Consolas, monospace">
-              1/4 DHCPDISCOVER
+              DHCPDISCOVER
             </text>
-            <!-- Sobre PDU -->
             <rect id="pdu-env" x="-20" y="-15" width="40" height="26" rx="3" fill="#fef08a" stroke="#b45309" stroke-width="2" />
             <path id="pdu-flap" d="M -19 -14 L 0 1 L 19 -14" fill="none" stroke="#b45309" stroke-width="1.8" />
-            <!-- Sub-etiqueta de IPs debajo del sobre -->
-            <rect x="-102" y="15" width="204" height="18" rx="3" fill="rgba(15, 23, 42, 0.9)" />
+            <rect x="-112" y="15" width="224" height="18" rx="3" fill="rgba(15, 23, 42, 0.9)" />
             <text id="pdu-sub" x="0" y="27" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-family="Consolas, monospace" font-weight="700">
               0.0.0.0:68 → 255.255.255.255:67
             </text>
@@ -730,59 +238,67 @@
         </g>
       </svg>
 
-      <!-- Barra Inferior Izquierda estilo Cisco Packet Tracer (Dock de Escenarios y Controles Simulation Mode) -->
+      <!-- Dock inferior: ejecuta demos reales -->
       <section class="cpt-bottom-dock">
         <div class="dock-tools">
-          <button id="btn-scn-dhcp" class="dock-btn active" onclick="startScenario('dhcp')" title="Atajo: tecla 1">
+          <button id="btn-scn-dhcp" class="dock-btn active" data-action="run" data-run="dora" title="Atajo: tecla 1">
             <span class="tray-sw-icon">1 · DORA</span>
-            <span>DHCP (UDP 67/68)</span>
+            <span>Ejecutar DHCP real</span>
           </button>
-          <button id="btn-scn-snat" class="dock-btn" onclick="startScenario('snat')" title="Atajo: tecla 2">
+          <button id="btn-scn-snat" class="dock-btn" data-action="run" data-run="traffic" title="Atajo: tecla 2">
             <span class="tray-sw-icon" style="background:#b45309">2 · SNAT</span>
-            <span>MASQUERADE</span>
+            <span>Tráfico real SNAT</span>
           </button>
-          <button id="btn-scn-dnat" class="dock-btn" onclick="startScenario('dnat')" title="Atajo: tecla 3">
+          <button id="btn-scn-dnat" class="dock-btn" data-action="run" data-run="dnat" title="Atajo: tecla 3">
             <span class="tray-sw-icon" style="background:#166534">3 · DNAT</span>
-            <span>Port Fwd :8080</span>
+            <span>Entrada real DNAT</span>
+          </button>
+          <button id="btn-add-pc" class="dock-btn" data-action="add-pc" title="Crea un contenedor PC extra y le pide IP por DHCP">
+            <span class="tray-sw-icon" style="background:#0284c7">+ PC</span>
+            <span>Añadir PC oficina</span>
+          </button>
+          <button id="btn-remove-pc" class="dock-btn" data-action="remove-pc" title="Elimina el último PC extra agregado">
+            <span class="tray-sw-icon" style="background:#dc2626">− PC</span>
+            <span>Quitar último</span>
           </button>
         </div>
 
         <div class="dock-divider"></div>
 
         <div class="dock-devices">
-          <div class="dock-caption">Simulation Controls (Play / Step / Reset)</div>
+          <div class="dock-caption">Controles LIVE</div>
           <div class="dock-device-items">
-            <button id="btn-play-pause" class="btn-cpt-primary" onclick="togglePause()">
-              ⏸ Auto-Play / Pausa (Espacio)
+            <button id="btn-play-pause" class="btn-cpt-primary" data-action="pause-live">
+              ⏸ Pausa LIVE (Espacio)
             </button>
-            <button class="btn-cpt-tool" onclick="nextStepManual()">
-              ⏭ Capture / Forward (N)
+            <button class="btn-cpt-tool" data-action="refresh">
+              ↻ Actualizar ahora (N)
             </button>
-            <button class="btn-cpt-tool" onclick="resetScenario()">
-              ↺ Reset Simulation (R)
+            <button class="btn-cpt-tool" data-action="open-dashboard">
+              ◱ Dashboard completo
             </button>
           </div>
         </div>
       </section>
 
-      <!-- VENTANA FLOTANTE 1: SIMULATION PANEL & PDU INFORMATION (Arrastrable como en ExposiciónGamificada) -->
+      <!-- Ventana 1: estado y eventos reales -->
       <section id="inspector-window" class="cpt-window" style="top: 58px; right: 18px;">
         <div id="inspector-titlebar" class="cpt-window-titlebar">
           <div class="window-title-left">
             <span>✉</span>
-            <strong id="inspector-title">Simulation Panel · Event List &amp; PDU</strong>
+            <strong id="inspector-title">Estado real · Eventos del laboratorio</strong>
           </div>
           <div class="window-title-actions">
-            <button class="win-switch-tab active" onclick="startScenario('dhcp')">DORA</button>
-            <button class="win-switch-tab" onclick="startScenario('snat')">SNAT</button>
-            <button class="win-switch-tab" onclick="startScenario('dnat')">DNAT</button>
-            <button class="win-close-btn" onclick="toggleInspectorWindow()" title="Cerrar">✕</button>
+            <button class="win-switch-tab active" data-action="run" data-run="dora">DORA</button>
+            <button class="win-switch-tab" data-action="run" data-run="traffic">SNAT</button>
+            <button class="win-switch-tab" data-action="run" data-run="dnat">DNAT</button>
+            <button class="win-close-btn" data-action="toggle-inspector" title="Cerrar">✕</button>
           </div>
         </div>
 
         <div class="cpt-window-subheader">
-          <span id="pdu-device-pill" class="device-status-pill">Escenario 1 · Intercambio DORA</span>
-          <span>Clic en una fila para saltar a ese paquete</span>
+          <span id="pdu-device-pill" class="device-status-pill">Esperando estado…</span>
+          <span>Actualización automática cada 2 s</span>
         </div>
 
         <div class="sim-window-body">
@@ -791,514 +307,116 @@
           <table class="osi-table">
             <thead>
               <tr>
-                <th colspan="2">PDU Information at Device (Cabeceras en este paso)</th>
+                <th colspan="2">Estado real del laboratorio</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td><strong>IP en pc_oficina</strong></td>
-                <td><code id="st-pc-ip">0.0.0.0 (sin IP)</code></td>
+                <td><code id="st-pc-ip">—</code></td>
               </tr>
               <tr>
                 <td><strong>Default Gateway</strong></td>
-                <td><code id="st-gw">(ninguno)</code></td>
+                <td><code id="st-gw">—</code></td>
               </tr>
               <tr>
-                <td><strong>Tabla NAT / Conntrack</strong></td>
-                <td><code id="st-nat">(tráfico local LAN)</code></td>
+                <td><strong>SNAT / DNAT</strong></td>
+                <td><code id="st-nat">—</code></td>
               </tr>
               <tr>
-                <td><strong>Lo que ve el destino</strong></td>
-                <td><code id="st-seen">MAC 02:42:ac:11:00:50</code></td>
+                <td><strong>Lease del cliente</strong></td>
+                <td><code id="st-seen">—</code></td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <!-- VENTANA FLOTANTE 2: CONSOLA CLI DEL EQUIPO SELECCIONADO (Arrastrable) -->
-      <section id="cli-window" class="cpt-window hidden" style="top: 76px; left: 24px; width: 470px;">
+      <!-- Ventana 2: consola de ejecución real (SSE) -->
+      <section id="cli-window" class="cpt-window hidden" style="bottom: 12px; right: 18px; width: 470px;">
         <div id="cli-titlebar" class="cpt-window-titlebar">
           <div class="window-title-left">
             <span>🖧</span>
-            <strong id="cli-title">router_nat — Configuración &amp; Diagnóstico</strong>
+            <strong id="cli-title">Consola de ejecución · demo_redes.py</strong>
           </div>
-          <button class="win-close-btn" onclick="toggleCliWindow()">✕</button>
+          <button class="win-close-btn" data-action="toggle-cli">✕</button>
         </div>
         <div class="cpt-window-subheader">
-          <span id="cli-sub" class="device-status-pill">Hacé clic en cualquier equipo del lienzo para ver su CLI</span>
+          <span id="cli-sub" class="device-status-pill">Salida en vivo (SSE)</span>
           <span>Solo lectura</span>
         </div>
-        <pre id="cli-box" style="background:#0c1017;color:#e2e8f0;font-family:var(--font-mono);font-size:0.76rem;line-height:1.45;padding:12px;margin:0;max-height:310px;overflow:auto;user-select:text;"></pre>
+        <pre id="cli-box" style="background:#0c1017;color:#e2e8f0;font-family:var(--font-mono);font-size:0.72rem;line-height:1.4;padding:10px 12px;margin:0;max-height:150px;overflow:auto;user-select:text;">Sin actividad todavía.</pre>
       </section>
+
+      <!-- Ventana 3: estado real de Docker -->
+      <section id="live-window" class="cpt-window hidden" style="bottom: 12px; right: 18px; width: 372px;">
+        <div id="live-titlebar" class="cpt-window-titlebar">
+          <div class="window-title-left">
+            <span class="live-dot"></span>
+            <strong>Estado real · Docker</strong>
+          </div>
+          <div class="window-title-actions">
+            <span id="live-badge" class="live-badge">conectando…</span>
+            <button class="win-close-btn" data-action="toggle-live" title="Cerrar">✕</button>
+          </div>
+        </div>
+
+        <div class="sim-window-body" style="gap:0;padding:0;max-height:calc(100dvh - 160px);">
+          <div class="live-grid">
+            <div class="live-metric">
+              <span>Contenedores</span>
+              <strong id="live-containers">—</strong>
+            </div>
+            <div class="live-metric">
+              <span>pc_oficina</span>
+              <strong id="live-pc-ip">—</strong>
+            </div>
+            <div class="live-metric">
+              <span>Default gateway</span>
+              <strong id="live-gw">—</strong>
+            </div>
+            <div class="live-metric">
+              <span>Lease DHCP</span>
+              <strong id="live-lease">—</strong>
+            </div>
+            <div class="live-metric" style="border-left-color:#d97706">
+              <span>SNAT / MASQUERADE</span>
+              <strong id="live-snat">—</strong>
+            </div>
+            <div class="live-metric" style="border-left-color:#16a34a">
+              <span>DNAT :8080</span>
+              <strong id="live-dnat">—</strong>
+            </div>
+          </div>
+
+          <div class="live-events-label">Últimos eventos DORA (dnsmasq)</div>
+          <pre id="live-dhcp" class="live-events">—</pre>
+
+          <div class="live-events-label">Últimas visitas HTTP</div>
+          <pre id="live-http" class="live-events">—</pre>
+
+          <div class="live-foot">
+            <span id="live-updated">—</span>
+            <span id="live-origin"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Overlay obligatorio cuando no hay dashboard -->
+      <div id="live-required" class="live-required hidden">
+        <div class="live-required-card">
+          <h2>Este visualizador necesita Docker en vivo</h2>
+          <p>La página ya no tiene modo simulación: lee el estado real del laboratorio desde <code>/api/state</code>.</p>
+          <p>Levantá el laboratorio y el dashboard:</p>
+          <pre>docker compose up -d --build
+python3 dashboard.py</pre>
+          <p>Y abrí <code>http://127.0.0.1:9000/demo</code></p>
+          <p id="live-required-detail" class="live-required-detail"></p>
+        </div>
+      </div>
     </main>
   </div>
 
-  <script>
-    const POS = {
-      dhcp:   { x: 140, y: 175 },
-      pc:     { x: 140, y: 305 },
-      nodo:   { x: 140, y: 440 },
-      sw:     { x: 330, y: 295 },
-      router: { x: 590, y: 295 },
-      ext:    { x: 880, y: 295 }
-    };
-
-    const DEVICE_CLI = {
-      dhcp_server: {
-        title: "dhcp_server · 192.168.10.2 (dnsmasq)",
-        sub: "Servidor DHCP autoritativo en red_oficina",
-        cli: `# docker/dhcp/entrypoint.sh
-dnsmasq --no-daemon --port=0 --interface=eth0 \\
-  --dhcp-range=192.168.10.50,192.168.10.80,255.255.255.0,12h \\
-  --dhcp-option=option:router,192.168.10.254 \\
-  --dhcp-option=option:dns-server,8.8.8.8,1.1.1.1 \\
-  --dhcp-host=02:42:ac:11:00:50,192.168.10.50,pc-oficina,12h
-
-$ cat /tmp/dnsmasq.leases
-1796872708 02:42:ac:11:00:50 192.168.10.50 pc-oficina 01:02:42:ac:11:00:50`
-      },
-      pc_oficina: {
-        title: "pc_oficina · 192.168.10.50/24 (udhcpc + web :8000)",
-        sub: "MAC fija 02:42:ac:11:00:50 · Descarta IP Docker y pide DHCP",
-        cli: `# 1) Borrar IP asignada por Docker y pedir DORA real:
-$ ip addr flush dev eth0
-$ udhcpc -i eth0 -n -q -f -s /opt/pc/udhcpc.script
-udhcpc: broadcasting discover
-udhcpc: broadcasting select for 192.168.10.50, server 192.168.10.2
-udhcpc: lease of 192.168.10.50 obtained, lease time 43200
-
-$ ip route
-default via 192.168.10.254 dev eth0
-192.168.10.0/24 dev eth0 scope link src 192.168.10.50`
-      },
-      nodo_red: {
-        title: "nodo_red · 192.168.10.3/24 (Host interno fijo)",
-        sub: "Host testigo en la misma LAN",
-        cli: `$ ip -brief addr show dev eth0
-eth0@if11  UP  192.168.10.3/24
-
-$ ip route
-default via 192.168.10.254 dev eth0`
-      },
-      sw_lan: {
-        title: "SW-Oficina · Bridge LAN 192.168.10.0/24",
-        sub: "Dominio de broadcast L2 donde viajan DISCOVER y REQUEST",
-        cli: `# Bridge red_oficina (192.168.10.0/24)
-# Reenvía frames broadcast (ff:ff:ff:ff:ff:ff) entre:
-  Fa0/1 -> dhcp_server (192.168.10.2)
-  Fa0/2 -> pc_oficina  (02:42:ac:11:00:50 -> 192.168.10.50)
-  Fa0/3 -> nodo_red    (192.168.10.3)
-  Gi0/1 -> router_nat  (192.168.10.254)`
-      },
-      router_nat: {
-        title: "router_nat · .10.254 (LAN) ⇄ 10.99.0.254 (WAN)",
-        sub: "IP Forwarding + SNAT (MASQUERADE) + DNAT (:8080 -> :8000)",
-        cli: `# Activar enrutamiento IPv4 entre subredes
-$ sysctl -w net.ipv4.ip_forward=1
-
-# SNAT / MASQUERADE: ocultar la red privada al salir a Internet
-$ iptables -t nat -A POSTROUTING -s 192.168.10.0/24 -o eth1 -j MASQUERADE
-
-# DNAT / Port Forwarding: publicar el servidor web interno
-$ iptables -t nat -A PREROUTING -i eth1 -p tcp --dport 8080 \\
-    -j DNAT --to-destination 192.168.10.50:8000`
-      },
-      servidor_externo: {
-        title: "servidor_externo · 10.99.0.2 (HTTP :8000)",
-        sub: "Simula Internet · Solo ve la IP pública 10.99.0.254 del router",
-        cli: `$ python3 -m http.server 8000 --directory /srv
-[externo] Servidor web publico en 0.0.0.0:8000 (IP 10.99.0.2)
-10.99.0.254 - - [09/Dec/2026] "GET / HTTP/1.1" 200 -
-
-# Nota: el log registra 10.99.0.254, nunca 192.168.10.50`
-      }
-    };
-
-    const SCENARIOS = {
-      dhcp: {
-        tag: "Simulation Mode · DHCP (DORA)",
-        proto: "UDP 67/68",
-        cables: ["cable-pc", "cable-dhcp"],
-        cableClass: "active-path",
-        envFill: "#fef08a",
-        envStroke: "#0284c7",
-        steps: [
-          {
-            name: "1. DHCPDISCOVER (Broadcast L2/L3)",
-            pktTitle: "1/4 DHCPDISCOVER",
-            pktSub: "0.0.0.0:68 → 255.255.255.255:67",
-            path: [POS.pc, POS.sw, POS.dhcp],
-            desc: "pc_oficina borró la IP de Docker y pregunta en broadcast si hay un servidor DHCP (xid=0x60853402).",
-            pcIp: "0.0.0.0 (sin IP)",
-            gw: "(ninguno)",
-            nat: "(tráfico local LAN)",
-            seen: "chaddr 02:42:ac:11:00:50"
-          },
-          {
-            name: "2. DHCPOFFER (Oferta del servidor)",
-            pktTitle: "2/4 DHCPOFFER",
-            pktSub: "192.168.10.2:67 → yiaddr 192.168.10.50",
-            path: [POS.dhcp, POS.sw, POS.pc],
-            desc: "dnsmasq encuentra la reserva para esa MAC y ofrece 192.168.10.50/24, gateway .254 y DNS 8.8.8.8.",
-            pcIp: "oferta: 192.168.10.50",
-            gw: "opción 3: 192.168.10.254",
-            nat: "(tráfico local LAN)",
-            seen: "yiaddr = 192.168.10.50"
-          },
-          {
-            name: "3. DHCPREQUEST (Solicitud formal)",
-            pktTitle: "3/4 DHCPREQUEST",
-            pktSub: "opt 50=.10.50, opt 54=192.168.10.2",
-            path: [POS.pc, POS.sw, POS.dhcp],
-            desc: "El cliente solicita en broadcast la IP ofrecida e indica en la opción 54 a qué servidor aceptó.",
-            pcIp: "solicitando .10.50",
-            gw: "pendiente de ACK",
-            nat: "(tráfico local LAN)",
-            seen: "xid=0x60853402 (mismo xid)"
-          },
-          {
-            name: "4. DHCPACK (Concesión activa por 12 h)",
-            pktTitle: "4/4 DHCPACK",
-            pktSub: "Lease 43200s · IP .50 + GW .254",
-            path: [POS.dhcp, POS.sw, POS.pc],
-            desc: "dnsmasq registra el lease y udhcpc.script aplica IP 192.168.10.50/24 y ruta default vía 192.168.10.254.",
-            pcIp: "192.168.10.50/24 (DHCP)",
-            gw: "192.168.10.254",
-            nat: "Listo para salir por router_nat",
-            seen: "Lease guardado en servidor"
-          }
-        ]
-      },
-      snat: {
-        tag: "Simulation Mode · SNAT / MASQUERADE",
-        proto: "TCP :8000 (PAT)",
-        cables: ["cable-pc", "cable-router-lan", "cable-router-wan"],
-        cableClass: "active-snat",
-        envFill: "#ffedd5",
-        envStroke: "#d97706",
-        steps: [
-          {
-            name: "1. Paquete sale de pc_oficina (IP privada)",
-            pktTitle: "GET / HTTP/1.1 (LAN)",
-            pktSub: "192.168.10.50:47110 → 10.99.0.2:8000",
-            path: [POS.pc, POS.sw, POS.router],
-            desc: "pc_oficina envía el paquete hacia 10.99.0.2:8000 a través de su gateway por defecto (192.168.10.254).",
-            pcIp: "192.168.10.50/24",
-            gw: "192.168.10.254",
-            nat: "Entrando a POSTROUTING",
-            seen: "Origen privado .10.50:47110"
-          },
-          {
-            name: "2. router_nat aplica MASQUERADE (SNAT)",
-            pktTitle: "MASQUERADE (WAN)",
-            pktSub: "10.99.0.254:47110 → 10.99.0.2:8000",
-            path: [POS.router, POS.ext],
-            desc: "El router reescribe la IP de ORIGEN privada por su IP pública 10.99.0.254 y anota el flujo en conntrack.",
-            pcIp: "192.168.10.50/24",
-            gw: "192.168.10.254",
-            nat: ".10.50:47110 ↔ 10.99.0.254:47110",
-            seen: "Servidor ve 10.99.0.254"
-          },
-          {
-            name: "3. Respuesta HTTP 200 al router",
-            pktTitle: "HTTP 200 OK (WAN)",
-            pktSub: "10.99.0.2:8000 → 10.99.0.254:47110",
-            path: [POS.ext, POS.router],
-            desc: "servidor_externo nunca supo que existe 192.168.10.50; responde a 10.99.0.254:47110.",
-            pcIp: "192.168.10.50/24",
-            gw: "192.168.10.254",
-            nat: "conntrack busca puerto 47110",
-            seen: "Log externo: 10.99.0.254"
-          },
-          {
-            name: "4. Router deshace SNAT y entrega en LAN",
-            pktTitle: "HTTP 200 OK (LAN)",
-            pktSub: "10.99.0.2:8000 → 192.168.10.50:47110",
-            path: [POS.router, POS.sw, POS.pc],
-            desc: "El router reescribe el destino de vuelta a 192.168.10.50:47110 y entrega la página al cliente.",
-            pcIp: "192.168.10.50/24",
-            gw: "192.168.10.254",
-            nat: "Contador MASQUERADE pkts +1",
-            seen: "Respuesta recibida en PC"
-          }
-        ]
-      },
-      dnat: {
-        tag: "Simulation Mode · DNAT (Port Forwarding)",
-        proto: "TCP :8080 → :8000",
-        cables: ["cable-router-wan", "cable-router-lan", "cable-pc"],
-        cableClass: "active-dnat",
-        envFill: "#dcfce7",
-        envStroke: "#16a34a",
-        steps: [
-          {
-            name: "1. Petición desde Internet a 10.99.0.254:8080",
-            pktTitle: "SYN / GET :8080 (WAN)",
-            pktSub: "10.99.0.2 → 10.99.0.254:8080",
-            path: [POS.ext, POS.router],
-            desc: "Las IPs privadas (RFC 1918) no se enrutan en Internet. El cliente externo conecta al puerto 8080 del router.",
-            pcIp: "192.168.10.50:8000",
-            gw: "192.168.10.254",
-            nat: "Match PREROUTING tcp dpt:8080",
-            seen: "Destino inicial: .254:8080"
-          },
-          {
-            name: "2. PREROUTING aplica DNAT hacia pc_oficina",
-            pktTitle: "DNAT → .10.50:8000",
-            pktSub: "10.99.0.2 → 192.168.10.50:8000",
-            path: [POS.router, POS.sw, POS.pc],
-            desc: "El router cambia el DESTINO a 192.168.10.50:8000 y deja intacto el origen 10.99.0.2.",
-            pcIp: "192.168.10.50:8000",
-            gw: "192.168.10.254",
-            nat: "dst :8080 → 192.168.10.50:8000",
-            seen: "Log interno ve 10.99.0.2"
-          },
-          {
-            name: "3. Servidor interno responde a 10.99.0.2",
-            pktTitle: "HTTP 200 (Servidor interno)",
-            pktSub: "192.168.10.50:8000 → 10.99.0.2",
-            path: [POS.pc, POS.sw, POS.router],
-            desc: "pc_oficina devuelve la página 'Servidor interno' enviando los paquetes a su gateway (.254).",
-            pcIp: "192.168.10.50:8000",
-            gw: "192.168.10.254",
-            nat: "conntrack invierte el DNAT",
-            seen: "Origen interno .10.50:8000"
-          },
-          {
-            name: "4. Router restaura origen 10.99.0.254:8080",
-            pktTitle: "HTTP 200 OK (:8080)",
-            pktSub: "10.99.0.254:8080 → 10.99.0.2",
-            path: [POS.router, POS.ext],
-            desc: "El cliente externo recibe la web privada creyendo que habló con 10.99.0.254:8080.",
-            pcIp: "192.168.10.50:8000",
-            gw: "192.168.10.254",
-            nat: "Contador DNAT pkts +1",
-            seen: "Port Forwarding exitoso"
-          }
-        ]
-      }
-    };
-
-    let currentKey = "dhcp";
-    let stepIndex = 0;
-    let paused = false;
-    let animFrame = null;
-    let stepTimer = null;
-
-    function makeWindowDraggable(winEl, handleEl) {
-      let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
-      const vp = document.getElementById("workspace-viewport");
-      handleEl.addEventListener("pointerdown", (e) => {
-        if (e.target.closest("button")) return;
-        dragging = true;
-        const rect = winEl.getBoundingClientRect();
-        const pRect = vp.getBoundingClientRect();
-        origLeft = rect.left - pRect.left;
-        origTop = rect.top - pRect.top;
-        startX = e.clientX;
-        startY = e.clientY;
-        winEl.style.right = "auto";
-        winEl.style.left = `${origLeft}px`;
-        winEl.style.top = `${origTop}px`;
-      });
-      window.addEventListener("pointermove", (e) => {
-        if (!dragging) return;
-        winEl.style.left = `${Math.max(8, origLeft + (e.clientX - startX))}px`;
-        winEl.style.top = `${Math.max(8, origTop + (e.clientY - startY))}px`;
-      });
-      window.addEventListener("pointerup", () => { dragging = false; });
-    }
-
-    makeWindowDraggable(document.getElementById("inspector-window"), document.getElementById("inspector-titlebar"));
-    makeWindowDraggable(document.getElementById("cli-window"), document.getElementById("cli-titlebar"));
-
-    function toggleInspectorWindow() {
-      document.getElementById("inspector-window").classList.toggle("hidden");
-    }
-
-    function toggleCliWindow() {
-      const win = document.getElementById("cli-window");
-      win.classList.toggle("hidden");
-      if (!win.classList.contains("hidden") && !document.getElementById("cli-box").textContent) {
-        inspectDevice("router_nat");
-      }
-    }
-
-    function inspectDevice(id) {
-      const info = DEVICE_CLI[id];
-      if (!info) return;
-      document.querySelectorAll("[id^='sel-']").forEach(el => el.classList.add("hidden"));
-      const ring = document.getElementById("sel-" + id);
-      if (ring) ring.classList.remove("hidden");
-
-      document.getElementById("cli-title").textContent = info.title;
-      document.getElementById("cli-sub").textContent = info.sub;
-      document.getElementById("cli-box").textContent = info.cli;
-      document.getElementById("cli-window").classList.remove("hidden");
-    }
-
-    function stopTimers() {
-      if (animFrame) cancelAnimationFrame(animFrame);
-      if (stepTimer) clearTimeout(stepTimer);
-      animFrame = null;
-      stepTimer = null;
-    }
-
-    function animatePdu(points, step, scn, onDone) {
-      const pkt = document.getElementById("pdu-packet");
-      document.getElementById("pdu-tag-title").textContent = step.pktTitle;
-      document.getElementById("pdu-sub").textContent = step.pktSub;
-      document.getElementById("pdu-env").setAttribute("fill", scn.envFill);
-      document.getElementById("pdu-env").setAttribute("stroke", scn.envStroke);
-      document.getElementById("pdu-flap").setAttribute("stroke", scn.envStroke);
-
-      const segments = [];
-      let totalLen = 0;
-      for (let i = 0; i < points.length - 1; i++) {
-        const len = Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y);
-        segments.push({ from: points[i], to: points[i + 1], len });
-        totalLen += len;
-      }
-
-      const duration = 1650;
-      let startTs = null;
-
-      function tick(ts) {
-        if (paused) {
-          startTs = null;
-          animFrame = requestAnimationFrame(tick);
-          return;
-        }
-        if (startTs === null) startTs = ts;
-        const p = Math.min(1, (ts - startTs) / duration);
-        let dist = p * totalLen;
-        let pos = points[points.length - 1];
-        for (const seg of segments) {
-          if (dist <= seg.len || seg === segments[segments.length - 1]) {
-            const t = seg.len === 0 ? 1 : Math.min(1, dist / seg.len);
-            pos = {
-              x: seg.from.x + (seg.to.x - seg.from.x) * t,
-              y: seg.from.y + (seg.to.y - seg.from.y) * t
-            };
-            break;
-          }
-          dist -= seg.len;
-        }
-        pkt.setAttribute("transform", `translate(${pos.x}, ${pos.y})`);
-        if (p < 1) {
-          animFrame = requestAnimationFrame(tick);
-        } else if (onDone) {
-          onDone();
-        }
-      }
-      animFrame = requestAnimationFrame(tick);
-    }
-
-    function renderEventList(scn, activeIdx) {
-      const list = document.getElementById("event-list");
-      list.innerHTML = "";
-      scn.steps.forEach((s, idx) => {
-        const li = document.createElement("li");
-        li.className = "event-row" + (idx === activeIdx ? " current" : "");
-        li.innerHTML = `
-          <div class="event-head">
-            <span>${s.name}</span>
-            <span>${idx === activeIdx ? "● Activo" : idx < activeIdx ? "✓" : ""}</span>
-          </div>
-          <div class="event-pkt">${s.pktSub}</div>
-          <div class="event-desc">${s.desc}</div>
-        `;
-        li.onclick = () => {
-          stopTimers();
-          stepIndex = idx;
-          runStep();
-        };
-        list.appendChild(li);
-      });
-    }
-
-    function runStep() {
-      const scn = SCENARIOS[currentKey];
-      const step = scn.steps[stepIndex];
-      const pct = Math.round(((stepIndex + 1) / scn.steps.length) * 100);
-
-      document.getElementById("hud-step-timer").textContent = `Paso ${stepIndex + 1} / ${scn.steps.length}`;
-      document.getElementById("hud-progress-fill").style.width = `${pct}%`;
-      document.getElementById("hud-progress-pct").textContent = `${pct}%`;
-      document.getElementById("pdu-device-pill").textContent = `${scn.tag} · ${step.pktTitle}`;
-
-      document.getElementById("st-pc-ip").textContent = step.pcIp;
-      document.getElementById("st-gw").textContent = step.gw;
-      document.getElementById("st-nat").textContent = step.nat;
-      document.getElementById("st-seen").textContent = step.seen;
-      document.getElementById("svg-pc-ip").textContent = step.pcIp;
-
-      renderEventList(scn, stepIndex);
-
-      animatePdu(step.path, step, scn, () => {
-        stepTimer = setTimeout(() => {
-          if (!paused && stepIndex < scn.steps.length - 1) {
-            stepIndex++;
-            runStep();
-          }
-        }, 1250);
-      });
-    }
-
-    function startScenario(key) {
-      stopTimers();
-      currentKey = key;
-      stepIndex = 0;
-      paused = false;
-
-      const scn = SCENARIOS[key];
-      document.getElementById("hud-scenario-tag").textContent = scn.tag;
-      document.getElementById("hud-proto-pill").textContent = scn.proto;
-
-      ["dhcp", "snat", "dnat"].forEach(k => {
-        document.getElementById("btn-scn-" + k).classList.toggle("active", k === key);
-      });
-      const tabs = document.querySelectorAll("#inspector-titlebar .win-switch-tab");
-      tabs.forEach((t, i) => t.classList.toggle("active", ["dhcp", "snat", "dnat"][i] === key));
-
-      document.querySelectorAll(".cable-line").forEach(el => {
-        el.classList.remove("active-path", "active-snat", "active-dnat");
-      });
-      scn.cables.forEach(cid => {
-        document.getElementById(cid).classList.add(scn.cableClass);
-      });
-
-      runStep();
-    }
-
-    function togglePause() {
-      paused = !paused;
-      document.getElementById("btn-play-pause").textContent =
-        paused ? "▶ Reanudar (Espacio)" : "⏸ Auto-Play / Pausa (Espacio)";
-    }
-
-    function nextStepManual() {
-      stopTimers();
-      const scn = SCENARIOS[currentKey];
-      stepIndex = (stepIndex + 1) % scn.steps.length;
-      runStep();
-    }
-
-    function resetScenario() {
-      startScenario(currentKey);
-    }
-
-    window.addEventListener("keydown", (ev) => {
-      if (ev.key === "1") startScenario("dhcp");
-      else if (ev.key === "2") startScenario("snat");
-      else if (ev.key === "3") startScenario("dnat");
-      else if (ev.key === " ") { ev.preventDefault(); togglePause(); }
-      else if (ev.key.toLowerCase() === "n") nextStepManual();
-      else if (ev.key.toLowerCase() === "r") resetScenario();
-    });
-
-    startScenario("dhcp");
-  </script>
+  <script type="module" src="/demo/app.js"></script>
 </body>
 </html>

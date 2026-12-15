@@ -1,0 +1,730 @@
+    :root {
+      --cpt-canvas: #f3f5f8;
+      --cpt-panel: #e2e8f0;
+      --cpt-window-bg: #ffffff;
+      --cpt-titlebar: #1e3a5f;
+      --cpt-titlebar-active: #0f2942;
+      --cpt-border: #cbd5e1;
+      --cpt-border-strong: #94a3b8;
+      --cpt-text: #0f172a;
+      --cpt-muted: #475569;
+      --cpt-blue: #0284c7;
+      --cpt-green: #16a34a;
+      --cpt-amber: #d97706;
+      --cpt-red: #dc2626;
+      --font-sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Consolas', 'JetBrains Mono', 'Courier New', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--cpt-canvas);
+      color: var(--cpt-text);
+      height: 100dvh;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .player-app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+    }
+
+    /* ========================================================================
+       Barra Superior estilo Cisco Packet Tracer
+       ======================================================================== */
+    .cpt-menubar {
+      min-height: 46px;
+      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+      border-bottom: 1px solid var(--cpt-border-strong);
+      padding: 4px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+
+    .menubar-left,
+    .menubar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .cpt-app-title {
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: #1e3a5f;
+    }
+
+    .cpt-tag {
+      background: #dbeafe;
+      color: #1e40af;
+      border: 1px solid #93c5fd;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .cpt-timer {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.82rem;
+      background: #1e3a5f;
+      color: #ffffff;
+      padding: 2px 9px;
+      border-radius: 4px;
+    }
+
+    .menubar-transfer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #ffffff;
+      border: 1px solid var(--cpt-border-strong);
+      padding: 4px 10px;
+      border-radius: 5px;
+      font-size: 0.78rem;
+    }
+
+    .transfer-label {
+      color: var(--cpt-muted);
+      font-weight: 600;
+    }
+
+    .transfer-bar-track {
+      width: 130px;
+      height: 9px;
+      background: #e2e8f0;
+      border: 1px solid #cbd5e1;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .transfer-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #0284c7, #16a34a);
+      transition: width 0.25s ease;
+    }
+
+    .gbps-badge {
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 0.74rem;
+    }
+
+    .btn-cpt-tool,
+    .btn-cpt-primary,
+    .btn-cpt-mini {
+      cursor: pointer;
+      font-family: var(--font-sans);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--cpt-border-strong);
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+      color: var(--cpt-text);
+      box-shadow: 0 1px 1px rgba(15, 23, 42, 0.06);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn-cpt-tool:hover,
+    .btn-cpt-mini:hover {
+      background: #e2e8f0;
+      border-color: #64748b;
+    }
+
+    .btn-cpt-primary {
+      background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+      color: #ffffff;
+      border-color: #0369a1;
+    }
+
+    .btn-cpt-primary:hover {
+      background: #075985;
+    }
+
+    /* ========================================================================
+       Lienzo Lógico Principal (Workspace)
+       ======================================================================== */
+    .workspace-viewport {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background: var(--cpt-canvas);
+    }
+
+    .arena-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .status-toast {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      max-width: 680px;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid var(--cpt-border-strong);
+      border-left: 4px solid var(--cpt-blue);
+      padding: 7px 12px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      color: var(--cpt-text);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+      z-index: 12;
+    }
+
+    .cable-line {
+      fill: none;
+      stroke: #1e293b;
+      stroke-width: 2.3px;
+      stroke-linecap: round;
+      transition: stroke 0.2s ease, stroke-width 0.2s ease;
+    }
+
+    .cable-line.active-path {
+      stroke: #0284c7;
+      stroke-width: 3.6px;
+    }
+
+    .cable-line.active-snat {
+      stroke: #d97706;
+      stroke-width: 3.6px;
+    }
+
+    .cable-line.active-dnat {
+      stroke: #16a34a;
+      stroke-width: 3.6px;
+    }
+
+    .device-node {
+      cursor: pointer;
+    }
+
+    /* ========================================================================
+       Dock Inferior Izquierdo estilo Cisco Packet Tracer
+       ======================================================================== */
+    .cpt-bottom-dock {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+      border: 1px solid var(--cpt-border-strong);
+      border-radius: 6px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+      z-index: 15;
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+
+    .dock-tools {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .dock-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-width: 82px;
+      height: 54px;
+      padding: 4px 8px;
+      background: #ffffff;
+      border: 1px solid var(--cpt-border-strong);
+      border-radius: 4px;
+      color: var(--cpt-text);
+      font-size: 0.69rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .dock-btn:hover {
+      background: #f1f5f9;
+    }
+
+    .dock-btn.active {
+      background: #dbeafe;
+      border-color: #0284c7;
+      color: #0369a1;
+      box-shadow: inset 0 0 0 1px #0284c7;
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 44px;
+      background: var(--cpt-border-strong);
+      flex-shrink: 0;
+    }
+
+    .dock-devices {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .dock-caption {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--cpt-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .dock-device-items {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tray-sw-icon {
+      background: #1e3a5f;
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 3px;
+      border-bottom: 2px solid #0f172a;
+    }
+
+    /* ========================================================================
+       Ventanas Flotantes estilo Packet Tracer (Simulation Panel & Inspector)
+       ======================================================================== */
+    .cpt-window {
+      position: absolute;
+      width: 455px;
+      background: var(--cpt-window-bg);
+      border: 1px solid #334155;
+      border-radius: 6px;
+      box-shadow: 0 16px 38px rgba(15, 23, 42, 0.26);
+      display: flex;
+      flex-direction: column;
+      z-index: 30;
+      overflow: hidden;
+    }
+
+    .cpt-window-titlebar {
+      background: linear-gradient(180deg, #2b4c7e 0%, #1e3a5f 100%);
+      color: #ffffff;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      cursor: move;
+    }
+
+    .window-title-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+    }
+
+    .window-title-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .win-switch-tab {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #e2e8f0;
+      padding: 3px 8px;
+      border-radius: 3px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .win-switch-tab.active {
+      background: #ffffff;
+      color: #0f2942;
+      border-color: #ffffff;
+    }
+
+    .win-close-btn {
+      background: #dc2626;
+      border: 1px solid #b91c1c;
+      color: #ffffff;
+      width: 22px;
+      height: 22px;
+      border-radius: 3px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-left: 4px;
+    }
+
+    .cpt-window-subheader {
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--cpt-border);
+      padding: 5px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      color: var(--cpt-muted);
+    }
+
+    .device-status-pill {
+      font-weight: 700;
+      color: #1e3a5f;
+    }
+
+    .sim-window-body {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      max-height: calc(100dvh - 180px);
+      overflow-y: auto;
+    }
+
+    .event-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      list-style: none;
+    }
+
+    .event-row {
+      border: 1px solid var(--cpt-border);
+      background: #f8fafc;
+      border-radius: 5px;
+      padding: 7px 9px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .event-row:hover {
+      border-color: var(--cpt-border-strong);
+      background: #f1f5f9;
+    }
+
+    .event-row.current {
+      background: #f0f9ff;
+      border-color: var(--cpt-blue);
+      border-left: 4px solid var(--cpt-blue);
+    }
+
+    .event-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #0f2942;
+      margin-bottom: 3px;
+    }
+
+    .event-pkt {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 4px 7px;
+      border-radius: 4px;
+      margin-bottom: 4px;
+    }
+
+    .event-desc {
+      font-size: 0.75rem;
+      color: var(--cpt-muted);
+      line-height: 1.4;
+    }
+
+    .osi-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.73rem;
+      background: #ffffff;
+    }
+
+    .osi-table th,
+    .osi-table td {
+      border: 1px solid var(--cpt-border);
+      padding: 4px 7px;
+      text-align: left;
+    }
+
+    .osi-table th {
+      background: #e2e8f0;
+      color: #1e3a5f;
+      font-weight: 700;
+    }
+
+    .osi-table code {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: #0369a1;
+      font-weight: 700;
+    }
+
+    /* ========================================================================
+       Panel de estado real (Docker) — Modo LIVE
+       ======================================================================== */
+    .btn-live.on {
+      background: linear-gradient(180deg, #16a34a 0%, #15803d 100%);
+      color: #ffffff;
+      border-color: #166534;
+    }
+
+    .live-badge {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: #e2e8f0;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+    }
+
+    .live-badge.ok {
+      background: #dcfce7;
+      color: #166534;
+      border-color: #86efac;
+    }
+
+    .live-badge.warn {
+      background: #fef3c7;
+      color: #92400e;
+      border-color: #fcd34d;
+    }
+
+    .live-badge.err {
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: #fca5a5;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+      display: inline-block;
+      animation: livepulse 1.4s ease-out infinite;
+    }
+
+    @keyframes livepulse {
+      0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55); }
+      100% { box-shadow: 0 0 0 7px rgba(74, 222, 128, 0); }
+    }
+
+    .live-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 9px 12px 3px;
+    }
+
+    .live-metric {
+      background: #f8fafc;
+      border: 1px solid var(--cpt-border);
+      border-left: 3px solid var(--cpt-blue);
+      border-radius: 4px;
+      padding: 4px 7px;
+      min-width: 0;
+    }
+
+    .live-metric span {
+      display: block;
+      font-size: 0.62rem;
+      color: var(--cpt-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .live-metric strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: #0f172a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .live-events-label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: #1e3a5f;
+      padding: 8px 12px 2px;
+      text-transform: uppercase;
+    }
+
+    .live-events {
+      margin: 0 12px;
+      background: #0c1017;
+      color: #cbd5e1;
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-family: var(--font-mono);
+      font-size: 0.63rem;
+      line-height: 1.35;
+      max-height: 82px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      user-select: text;
+    }
+
+    .live-foot {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 12px 9px;
+      font-size: 0.63rem;
+      color: var(--cpt-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* ========================================================================
+       Modo LIVE obligatorio: equipos caídos y overlay de error
+       ======================================================================== */
+    .device-node.dev-down {
+      filter: grayscale(1) opacity(0.4);
+    }
+
+    /* Equipos resaltados mientras un PDU real los atraviesa */
+    .device-node.playing {
+      filter: drop-shadow(0 0 7px rgba(2, 132, 199, 0.95));
+    }
+
+    .device-node.playing-snat {
+      filter: drop-shadow(0 0 7px rgba(217, 119, 6, 0.95));
+    }
+
+    .device-node.playing-dnat {
+      filter: drop-shadow(0 0 7px rgba(22, 163, 74, 0.95));
+    }
+
+    .device-node.dev-down.playing,
+    .device-node.dev-down.playing-snat,
+    .device-node.dev-down.playing-dnat {
+      opacity: 0.75;
+    }
+
+    .event-row.live-row {
+      cursor: default;
+    }
+
+    .event-row.live-row:hover {
+      border-color: var(--cpt-border);
+      background: #f8fafc;
+    }
+
+    .event-tag {
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: #e0f2fe;
+      color: #075985;
+      border: 1px solid #bae6fd;
+    }
+
+    .event-tag.http {
+      background: #dcfce7;
+      color: #166534;
+      border-color: #86efac;
+    }
+
+    .live-required {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px);
+      padding: 24px;
+    }
+
+    .live-required-card {
+      max-width: 520px;
+      background: var(--cpt-window-bg);
+      border: 1px solid #334155;
+      border-top: 5px solid var(--cpt-blue);
+      border-radius: 8px;
+      padding: 22px 26px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+      font-size: 0.9rem;
+      line-height: 1.55;
+    }
+
+    .live-required-card h2 {
+      font-size: 1.12rem;
+      color: #1e3a5f;
+      margin-bottom: 10px;
+    }
+
+    .live-required-card p {
+      margin: 8px 0;
+      color: var(--cpt-muted);
+    }
+
+    .live-required-card code {
+      font-family: var(--font-mono);
+      background: #e2e8f0;
+      color: #0369a1;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-weight: 700;
+    }
+
+    .live-required-card pre {
+      background: #0c1017;
+      color: #e2e8f0;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      padding: 10px 12px;
+      border-radius: 5px;
+      margin: 10px 0;
+      user-select: text;
+    }
+
+    .live-required-detail {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: #b91c1c;
+      word-break: break-word;
+    }
+  

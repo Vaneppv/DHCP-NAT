@@ -442,7 +442,7 @@ fuera del rango o ya ocupada (se puede demostrar en clase).
 | `conntrack` | Tabla de conexiones NAT                                         |
 | `dnat`      | Entra desde la red externa al servidor interno                  |
 | `ping`      | Conectividad interna, externa e Internet                        |
-| `visual`    | Abre la topología SVG animada (DORA / SNAT / DNAT)              |
+| `visual`    | Abre el visualizador LIVE del laboratorio (estado real de Docker) |
 | `dashboard` | Inicia el dashboard web en vivo en `http://127.0.0.1:9000`      |
 | `down`      | Apaga y limpia                                                  |
 | `all`       | Recorrido completo (up → … → ping)                              |
@@ -451,12 +451,12 @@ fuera del rango o ya ocupada (se puede demostrar en clase).
 python3 demo_redes.py                   # menú interactivo
 python3 demo_redes.py --presentacion    # modo diapositiva con topología y resúmenes
 python3 demo_redes.py dora              # una acción con tabla DORA formateada
-python3 demo_redes.py visual            # abre la página SVG animada en el navegador
+python3 demo_redes.py visual            # abre el visualizador LIVE (Docker)
 python3 demo_redes.py dashboard         # abre el dashboard web en vivo (:9000)
 python3 demo_redes.py all --sin-pausa
 ```
 
-### 7.1 Tres modos visuales para la defensa
+### 7.1 Modos visuales para la defensa
 
 1. **Modo presentación en terminal** (`python3 demo_redes.py --presentacion`):
    limpia la pantalla entre pasos, dibuja la topología arriba resaltando el
@@ -464,23 +464,48 @@ python3 demo_redes.py all --sin-pausa
    convierte las capturas `tcpdump` en tablas legibles (con `tshark` o
    fallback automático) y cierra cada acción con un cuadro *"Qué acabamos de
    demostrar"*. Con `--verbose` se vuelven a ver los comandos crudos.
-2. **Página SVG animada** (`python3 demo_redes.py visual` o abrir
-   `web/demo/index.html`): topología interactiva sin backend. Con las teclas
-   `1` (DORA), `2` (SNAT), `3` (DNAT), `Espacio` (pausa), `N` (paso a paso) y
-   `R` (reiniciar) anima los paquetes recorriendo las dos subredes. Usa la
-   misma estética **Cisco Packet Tracer clara** que el proyecto
-   `ExposiciónGamificada`: grilla `#f3f5f8`, sectores con cabecera azul,
-   chasis 2960/Router Cisco, LEDs verdes y sobres PDU animados, con panel
-   flotante de "Event List / PDU Information" y consola de equipo.
+2. **Visualizador LIVE del laboratorio** (`python3 demo_redes.py visual` o
+   `http://127.0.0.1:9000/demo`): topología **conectada al estado real de
+   Docker**, sin modo simulación. Consulta `/api/state` cada 2 s y refleja
+   contenedores UP/DOWN, IP/gateway de `pc_oficina`, lease de `dnsmasq`,
+   contadores `MASQUERADE`/`DNAT` y los últimos eventos DORA/HTTP reales. Los
+   botones `1` (DORA), `2` (SNAT) y `3` (DNAT) ejecutan las demos reales vía
+   `/api/run` y transmiten la consola por SSE. La topología **anima un sobre PDU
+   real**: se mueve al aparecer eventos DHCP (DISCOVER/OFFER/REQUEST/ACK), al
+   subir los contadores SNAT/DNAT y durante la ejecución de cada demo,
+   resaltando equipos y cables. Requiere `dashboard.py`; si se abre el HTML por
+   `file://` muestra un aviso en lugar de datos inventados.
+   Mantiene la estética **Cisco Packet Tracer clara** (grilla `#f3f5f8`,
+   sectores con cabecera azul, chasis 2960/Router Cisco, LEDs y paneles
+   flotantes).
 3. **Dashboard web en vivo** (`python3 dashboard.py` o
-   `python3 demo_redes.py dashboard`): levanta `http://127.0.0.1:9000` con el
-   estado real de los 5 contenedores, la IP/gateway de `pc_oficina`, el lease
-   activo de `dnsmasq`, los contadores `MASQUERADE`/`DNAT` y botones que
-   ejecutan cada demostración transmitiendo la consola en vivo por SSE
-   (admite `--read-only` y `--port`).
+   `python3 demo_redes.py dashboard`): el mismo servidor sirve
+   `http://127.0.0.1:9000` (panel general) y `http://127.0.0.1:9000/demo`
+   (visualizador). Muestra el estado real de los 5 contenedores y permite
+   lanzar cada demostración con la consola en vivo por SSE (admite
+   `--read-only` y `--port`).
 
 En Linux sin permisos de Docker, el script detecta y reintenta con `sudo`
 (puede pedir la contraseña una vez).
+
+### 7.2 Añadir PCs de oficina en caliente
+
+El visualizador tiene los botones **“+ PC”** y **“− PC”** (atajos `A` y `D`):
+crean/eliminan un contenedor `pc_extra_N` conectado a `red_oficina`. El
+contenedor descarta la IP de Docker y pide una por DHCP, así que aparece en la
+topología y recibe un lease del rango `.50–.80` sin reiniciar nada.
+
+API usada por el dashboard (escucha solo en `127.0.0.1`):
+
+```text
+POST   /api/pcs          # crea un PC extra (máximo 6)
+DELETE /api/pcs/<name>   # elimina un PC extra
+```
+
+Cada PC extra tiene MAC propia (`02:42:ac:11:20:XX`) y su propio servidor web
+interno en `:8000`. El botón `×` sobre cada PC del lienzo también lo elimina.
+`python3 demo_redes.py down` los borra antes de eliminar las redes de Compose,
+y en modo `--read-only` los endpoints rechazan los cambios.
 
 ---
 
@@ -508,7 +533,13 @@ En Linux sin permisos de Docker, el script detecta y reintenta con `sudo`
 └── web/
     ├── interno/index.html        # página del host privado
     ├── externo/index.html        # página del host público
-    ├── demo/index.html           # topología SVG animada (DORA / SNAT / DNAT)
+    ├── demo/index.html           # visualizador LIVE (solo estado real de Docker)
+    ├── demo/styles.css           # estilos del visualizador (extraídos del HTML)
+    ├── demo/app.js               # orquestador del visualizador (módulo ES)
+    ├── demo/js/api.js            # fetch /api/state y SSE /api/run
+    ├── demo/js/ui.js             # render del estado, eventos y consola
+    ├── demo/js/animation.js      # sobre PDU animado por actividad real
+    ├── demo/js/devices.js        # equipos, CLI y ventanas flotantes
     └── dashboard/index.html      # interfaz del dashboard en vivo
 ```
 

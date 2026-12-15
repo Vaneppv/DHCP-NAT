@@ -396,9 +396,9 @@
     </div>
 
     <div class="host-controls">
-      <span id="live-badge" class="host-timer">5/5 Contenedores UP</span>
+      <span id="live-badge" class="host-timer">— Contenedores UP</span>
       <a class="btn-cpt-primary" href="/demo" target="_blank">
-        🖧 Abrir Simulation Mode (SVG Animado) ↗
+        🖧 Abrir Visualizador LIVE (Docker) ↗
       </a>
       <button class="btn-cpt-tool" onclick="refreshState()">
         ↻ Refrescar Estado
@@ -535,13 +535,9 @@
         const res = await fetch("/api/state", { cache: "no-store" });
         const data = await res.json();
         const badge = document.getElementById("live-badge");
-        if (data.all_running) {
-          badge.className = "host-timer";
-          badge.textContent = "5/5 Contenedores UP";
-        } else {
-          badge.className = "host-timer warn";
-          badge.textContent = `${data.running_count}/5 Contenedores UP`;
-        }
+        const total = data.containers.length || 5;
+        badge.className = "host-timer" + (data.all_running ? "" : " warn");
+        badge.textContent = `${data.running_count}/${total} Contenedores UP`;
         if (data.read_only) {
           document.getElementById("actions-bar").style.display = "none";
         }
